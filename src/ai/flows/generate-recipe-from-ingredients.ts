@@ -2,7 +2,7 @@
 "use server";
 
 import { z } from "zod";
-import { callGeminiAPI } from "@/lib/gemini-client";
+import { ai } from "@/ai/genkit";
 
 const GenerateRecipeFromIngredientsInputSchema = z.object({
   ingredients: z
@@ -21,29 +21,28 @@ const GenerateRecipeFromIngredientsOutputSchema = z.object({
 
 export type GenerateRecipeFromIngredientsOutput = z.infer<typeof GenerateRecipeFromIngredientsOutputSchema>;
 
-const cleanJson = (text: string) => {
-    const match = text.match(/```json\n([\s\S]*?)\n```/);
-    return match ? match[1] : text;
-}
-
-export async function generateRecipeFromIngredients(input: GenerateRecipeFromIngredientsInput): Promise<GenerateRecipeFromIngredientsOutput> {
-  const prompt = `You are a professional chef. Based on the following ingredients, generate a recipe with a name, a list of ingredients with amounts, and step-by-step cooking instructions. Return a JSON object with three fields: "recipeName" (string), "ingredientsList" (string), and "cookingInstructions" (string).
+const generateRecipeFromIngredientsPrompt = ai.definePrompt({
+    name: "generateRecipeFromIngredientsPrompt",
+    input: { schema: GenerateRecipeFromIngredientsInputSchema },
+    output: { schema: GenerateRecipeFromIngredientsOutputSchema },
+    prompt: `You are a professional chef. Based on the following ingredients, generate a recipe with a name, a list of ingredients with amounts, and step-by-step cooking instructions.
 
 Ingredients:
-${input.ingredients.map((ingredient) => `- ${ingredient}`).join("\n")}`;
+{{#each ingredients}}
+- {{this}}
+{{/each}}`
+});
 
-  try {
-    const responseText = await callGeminiAPI(prompt);
-    const cleanedText = cleanJson(responseText);
-    const parsedResponse = JSON.parse(cleanedText);
-    const validatedResponse = GenerateRecipeFromIngredientsOutputSchema.safeParse(parsedResponse);
+const generateRecipeFromIngredientsFlow = ai.defineFlow({
+    name: "generateRecipeFromIngredientsFlow",
+    inputSchema: GenerateRecipeFromIngredientsInputSchema,
+    outputSchema: GenerateRecipeFromIngredientsOutputSchema
+}, async (input) => {
+    const { output } = await generateRecipeFromIngredientsPrompt(input);
+    return output!;
+});
 
-    if (!validatedResponse.success) {
-      throw new Error(`Invalid response format: ${validatedResponse.error.message}`);
-    }
 
-    return validatedResponse.data;
-  } catch (error) {
-    throw new Error(`Failed to generate recipe: ${error instanceof Error ? error.message : "Unknown error"}`);
-  }
+export async function generateRecipeFromIngredients(input: GenerateRecipeFromIngredientsInput): Promise<GenerateRecipeFromIngredientsOutput> {
+  return generateRecipeFromIngredientsFlow(input);
 }
