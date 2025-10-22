@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { UploadCloud, X } from "lucide-react";
@@ -45,7 +46,7 @@ function SubmitButton() {
 }
 
 export function ImageUploader() {
-  const [state, formAction] = useFormState(generateRecipeAction, initialState);
+  const [state, formAction] = useActionState(generateRecipeAction, initialState);
   const router = useRouter();
   const { toast } = useToast();
   const [preview, setPreview] = React.useState<string | null>(null);
