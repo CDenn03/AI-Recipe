@@ -1,3 +1,4 @@
+
 "use server";
 
 import { z } from "zod";
@@ -26,7 +27,8 @@ const imageSchema = z
   );
 
 const toDataURL = async (file: File): Promise<string> => {
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
   return `data:${file.type};base64,${buffer.toString("base64")}`;
 };
 
@@ -96,9 +98,10 @@ export async function generateRecipeAction(
 
   } catch (error) {
     console.error(error);
+    const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
     return {
       success: false,
-      message: "An unexpected error occurred. Please try again.",
+      message: `An unexpected error occurred. Please try again. ${errorMessage}`,
     };
   }
 }
