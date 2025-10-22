@@ -1,56 +1,49 @@
-'use server';
 
-/**
- * @fileOverview Generates a recipe from a list of ingredients.
- *
- * - generateRecipeFromIngredients - A function that generates a recipe from a list of ingredients.
- * - GenerateRecipeFromIngredientsInput - The input type for the generateRecipeFromIngredients function.
- * - GenerateRecipeFromIngredientsOutput - The return type for the generateRecipeFromIngredients function.
- */
+"use server";
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { z } from "zod";
+import { callGeminiAPI } from "@/lib/gemini-client";
 
 const GenerateRecipeFromIngredientsInputSchema = z.object({
   ingredients: z
-    .array(z.string())
-    .describe('A list of ingredients to generate a recipe from.'),
+    .array(z.string().nonempty())
+    .nonempty()
+    .describe("A list of ingredients to generate a recipe from."),
 });
+
 export type GenerateRecipeFromIngredientsInput = z.infer<typeof GenerateRecipeFromIngredientsInputSchema>;
 
 const GenerateRecipeFromIngredientsOutputSchema = z.object({
-  recipeName: z.string().describe('The name of the generated recipe.'),
-  ingredientsList: z.string().describe('A list of ingredients with amounts needed for the recipe.'),
-  cookingInstructions: z.string().describe('Step-by-step cooking instructions for the recipe.'),
+  recipeName: z.string().describe("The name of the generated recipe."),
+  ingredientsList: z.string().describe("A list of ingredients with amounts needed for the recipe."),
+  cookingInstructions: z.string().describe("Step-by-step cooking instructions for the recipe."),
 });
+
 export type GenerateRecipeFromIngredientsOutput = z.infer<typeof GenerateRecipeFromIngredientsOutputSchema>;
 
-export async function generateRecipeFromIngredients(input: GenerateRecipeFromIngredientsInput): Promise<GenerateRecipeFromIngredientsOutput> {
-  return generateRecipeFromIngredientsFlow(input);
+const cleanJson = (text: string) => {
+    const match = text.match(/```json\n([\s\S]*?)\n```/);
+    return match ? match[1] : text;
 }
 
-const prompt = ai.definePrompt({
-  name: 'generateRecipeFromIngredientsPrompt',
-  input: {schema: GenerateRecipeFromIngredientsInputSchema},
-  output: {schema: GenerateRecipeFromIngredientsOutputSchema},
-  prompt: `You are a professional chef specializing in creating recipes based on a list of ingredients.
+export async function generateRecipeFromIngredients(input: GenerateRecipeFromIngredientsInput): Promise<GenerateRecipeFromIngredientsOutput> {
+  const prompt = `You are a professional chef. Based on the following ingredients, generate a recipe with a name, a list of ingredients with amounts, and step-by-step cooking instructions. Return a JSON object with three fields: "recipeName" (string), "ingredientsList" (string), and "cookingInstructions" (string).
 
-  Based on the following ingredients, generate a recipe with a name, list of ingredients with amounts, and cooking instructions.
+Ingredients:
+${input.ingredients.map((ingredient) => `- ${ingredient}`).join("\n")}`;
 
-  Ingredients:
-  {{#each ingredients}}
-  - {{{this}}}
-  {{/each}}`,
-});
+  try {
+    const responseText = await callGeminiAPI(prompt);
+    const cleanedText = cleanJson(responseText);
+    const parsedResponse = JSON.parse(cleanedText);
+    const validatedResponse = GenerateRecipeFromIngredientsOutputSchema.safeParse(parsedResponse);
 
-const generateRecipeFromIngredientsFlow = ai.defineFlow(
-  {
-    name: 'generateRecipeFromIngredientsFlow',
-    inputSchema: GenerateRecipeFromIngredientsInputSchema,
-    outputSchema: GenerateRecipeFromIngredientsOutputSchema,
-  },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
+    if (!validatedResponse.success) {
+      throw new Error(`Invalid response format: ${validatedResponse.error.message}`);
+    }
+
+    return validatedResponse.data;
+  } catch (error) {
+    throw new Error(`Failed to generate recipe: ${error instanceof Error ? error.message : "Unknown error"}`);
   }
-);
+}
