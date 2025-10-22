@@ -25,19 +25,9 @@ const imageSchema = z
     "Only .jpg, .png, and .webp formats are supported."
   );
 
-const toDataURL = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    // This is not available in server environments, but the action runs on the server.
-    // However, Next.js server actions can handle file conversions like this.
-    // For this to work, we must convert the file to a buffer and then to base64.
-    file.arrayBuffer().then(buffer => {
-      const base64 = Buffer.from(buffer).toString('base64');
-      resolve(`data:${file.type};base64,${base64}`);
-    });
-  });
+const toDataURL = async (file: File): Promise<string> => {
+  const buffer = Buffer.from(await file.arrayBuffer());
+  return `data:${file.type};base64,${buffer.toString("base64")}`;
 };
 
 
