@@ -33,9 +33,15 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
 
   const parseInstructions = (text: string) => {
     if (!text) return [];
-    // Split by "Step X:" or by newline followed by a number
-    return text.split(/Step \d+:|\n\d+\. /).map(item => item.trim()).filter(Boolean);
+    // Check if the text already contains "Step X:"
+    if (/Step \d+:|\n\d+\. /.test(text)) {
+      // Split by "Step X:" or by newline followed by a number
+      return text.split(/Step \d+:|\n\d+\. /).map(item => item.trim()).filter(Boolean);
+    }
+    // Otherwise, split by full stop followed by a space, assuming sentences are steps.
+    return text.replace(/^Step \d+:\s*/, '').split(/(?<=\.)\s+/).map(item => item.trim()).filter(Boolean);
   }
+
 
   return (
     <div className="animate-fade-in-up">
