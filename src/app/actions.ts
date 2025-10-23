@@ -84,7 +84,7 @@ export async function generateRecipeAction(
     }
     
     console.log("generateRecipeAction: Adding recipe to Firestore.");
-    const recipeId = await addRecipe({ ...finalRecipe, createdAt: serverTimestamp() });
+    const recipeId = await addRecipe(finalRecipe);
     
     // Redirect will be handled on the client after state update
     return {
