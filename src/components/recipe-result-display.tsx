@@ -27,8 +27,8 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
   
   const parseIngredients = (text: string) => {
     if (!text) return [];
-    // Split by newline or semicolon for flexibility
-    return text.split(/\n|;/).map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
+    // Split by newline, semicolon, or comma for flexibility
+    return text.split(/[\n;,]/).map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
   }
 
   const parseInstructions = (text: string) => {

@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -91,8 +92,8 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
 
   const parseIngredients = (text: string) => {
     if (!text) return [];
-    // Split by newline or semicolon for flexibility
-    return text.split(/\n|;/).map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
+    // Split by newline, semicolon, or comma for flexibility
+    return text.split(/[\n;,]/).map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
   }
 
   const parseInstructions = (text: string) => {
@@ -113,7 +114,7 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
         </Alert>
     )}
     <Card ref={recipeRef} className="overflow-hidden shadow-xl bg-card">
-      <CardHeader className="p-0">
+      <CardHeader className="p-0 relative">
         {recipe.imageUrl && (
           <div className="relative w-full aspect-video">
             <Image
@@ -125,7 +126,7 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           </div>
         )}
-         <div className={`p-6 ${recipe.imageUrl ? 'absolute bottom-0' : ''}`}>
+         <div className={`p-6 ${recipe.imageUrl ? 'absolute bottom-0 w-full' : ''}`}>
           <CardTitle className={`text-3xl md:text-4xl font-headline ${recipe.imageUrl ? 'text-white' : 'text-foreground'}`}>
             {recipe.recipeName}
           </CardTitle>
