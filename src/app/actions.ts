@@ -14,17 +14,19 @@ export interface FormState {
   recipeId?: string;
 }
 
-const imageSchema = z
-  .instanceof(File)
-  .refine((file) => file.size > 0, "Image is required.")
-  .refine(
-    (file) => file.size < 5 * 1024 * 1024, // 5MB
-    "Image size must be less than 5MB."
-  )
-  .refine(
-    (file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type),
-    "Only .jpg, .png, and .webp formats are supported."
-  );
+const imageSchema = z.object({
+  image: z
+    .instanceof(File)
+    .refine((file) => file.size > 0, "Image is required.")
+    .refine(
+      (file) => file.size < 5 * 1024 * 1024, // 5MB
+      "Image size must be less than 5MB."
+    )
+    .refine(
+      (file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type),
+      "Only .jpg, .png, and .webp formats are supported."
+    )
+});
 
   const toDataURL = async (file: File): Promise<string> => {
     const bytes = await file.arrayBuffer();
@@ -38,7 +40,7 @@ export async function generateRecipeAction(
   formData: FormData
 ): Promise<FormState> {
   console.log("generateRecipeAction: Started.");
-  const validatedFields = imageSchema.safeParse(formData.get("image"));
+  const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
 
   if (!validatedFields.success) {
     const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
@@ -49,7 +51,7 @@ export async function generateRecipeAction(
     };
   }
 
-  const imageFile = validatedFields.data;
+  const { image: imageFile } = validatedFields.data;
   console.log(`generateRecipeAction: Image validated successfully. Name: ${imageFile.name}, Size: ${imageFile.size}`);
 
   try {
