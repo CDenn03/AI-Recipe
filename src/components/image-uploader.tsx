@@ -96,9 +96,12 @@ export function ImageUploader() {
 
     console.log("ImageUploader: Identify food result:", result);
     if (result.success) {
+      const description = result.foodName 
+        ? `We see: ${result.foodName}. Ingredients: ${result.ingredients}`
+        : result.message;
       toast({
         title: 'Identification Complete',
-        description: result.foodName ? `We see: ${result.foodName}` : result.message,
+        description: description,
       });
     } else {
       toast({

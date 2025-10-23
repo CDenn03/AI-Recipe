@@ -145,7 +145,7 @@ export async function testConnectionAction(): Promise<{ success: boolean; messag
   }
 }
 
-export async function identifyFoodAction(formData: FormData): Promise<{ success: boolean; message: string; foodName?: string; }> {
+export async function identifyFoodAction(formData: FormData): Promise<{ success: boolean; message: string; foodName?: string; ingredients?: string; }> {
   console.log('identifyFoodAction: Started.');
   try {
     const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
@@ -160,11 +160,11 @@ export async function identifyFoodAction(formData: FormData): Promise<{ success:
     const photoDataUri = await toDataURL(imageFile);
 
     console.log("identifyFoodAction: Calling AI to identify food...");
-    const { isFood, foodName } = await identifyFoodFromImage({ photoDataUri });
-    console.log(`identifyFoodAction: Food identification complete. Is food: ${isFood}, Food name: ${foodName}`);
+    const { isFood, foodName, ingredients } = await identifyFoodFromImage({ photoDataUri });
+    console.log(`identifyFoodAction: Food identification complete. Is food: ${isFood}, Food name: ${foodName}, Ingredients: ${ingredients}`);
     
     if (isFood && foodName) {
-      return { success: true, message: "Food identified successfully!", foodName: foodName };
+      return { success: true, message: "Food identified successfully!", foodName: foodName, ingredients: ingredients };
     } else {
       return { success: true, message: "No food was identified in the image." };
     }
