@@ -37,40 +37,51 @@ export async function generateRecipeAction(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
+  console.log("generateRecipeAction: Started.");
   const validatedFields = imageSchema.safeParse(formData.get("image"));
 
   if (!validatedFields.success) {
+    const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
+    console.error("generateRecipeAction: Image validation failed.", errorMessage);
     return {
       success: false,
-      message: validatedFields.error.flatten().formErrors[0] || "Invalid image.",
+      message: errorMessage,
     };
   }
 
   const imageFile = validatedFields.data;
+  console.log(`generateRecipeAction: Image validated successfully. Name: ${imageFile.name}, Size: ${imageFile.size}`);
 
   try {
     const photoDataUri = await toDataURL(imageFile);
+    console.log("generateRecipeAction: Image converted to Data URI.");
 
+    console.log("generateRecipeAction: Calling AI to detect ingredients...");
     const { isFood, ingredients } = await detectIngredientsFromImage({ photoDataUri });
+    console.log(`generateRecipeAction: Ingredient detection complete. Is food: ${isFood}, Ingredients found: ${ingredients.length}`);
 
     let recipeData;
     let isFallback = false;
 
     if (isFood && ingredients.length > 0) {
+      console.log("generateRecipeAction: Calling AI to generate recipe from ingredients:", ingredients);
       const generatedRecipe = await generateRecipeFromIngredients({ ingredients: ingredients as [string, ...string[]] });
       recipeData = {
         recipeName: generatedRecipe.recipeName,
         ingredients: generatedRecipe.ingredientsList,
         instructions: generatedRecipe.cookingInstructions,
       };
+      console.log(`generateRecipeAction: Recipe generated: "${generatedRecipe.recipeName}"`);
     } else {
+      console.log("generateRecipeAction: No food/ingredients detected. Generating fallback recipe.");
+      isFallback = true;
       const fallbackRecipe = await generateFallbackRecipe();
       recipeData = {
         recipeName: fallbackRecipe.recipeName,
         ingredients: fallbackRecipe.ingredients,
         instructions: fallbackRecipe.instructions,
       };
-      isFallback = true;
+      console.log(`generateRecipeAction: Fallback recipe generated: "${fallbackRecipe.recipeName}"`);
     }
     
     // Mock nutritional data
@@ -80,6 +91,7 @@ export async function generateRecipeAction(
       fat: Math.floor(Math.random() * 40) + 10,
       carbs: Math.floor(Math.random() * 80) + 20,
     };
+    console.log("generateRecipeAction: Generated mock nutritional info.");
 
     const finalRecipe: Omit<Recipe, "id" | "createdAt"> = {
       ...recipeData,
@@ -88,7 +100,9 @@ export async function generateRecipeAction(
       imageUrl: isFallback ? undefined : photoDataUri,
     };
 
+    console.log("generateRecipeAction: Saving recipe to Firestore...");
     const recipeId = await addRecipe(finalRecipe);
+    console.log(`generateRecipeAction: Recipe saved with ID: ${recipeId}`);
 
     return {
       success: true,
@@ -98,6 +112,7 @@ export async function generateRecipeAction(
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
+    console.error("generateRecipeAction: An error occurred during the process.", error);
     return {
       success: false,
       message: `An unexpected error occurred. Please try again. ${errorMessage}`,
