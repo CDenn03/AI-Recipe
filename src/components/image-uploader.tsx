@@ -1,9 +1,10 @@
+
 "use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { UploadCloud, X, TestTubeDiagonal, Soup, Bot } from "lucide-react";
+import { UploadCloud, X, TestTubeDiagonal, Bot } from "lucide-react";
 import { generateRecipeAction, testConnectionAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -280,3 +281,5 @@ export function ImageUploader() {
     </Card>
   );
 }
+
+    
