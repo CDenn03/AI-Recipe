@@ -7,6 +7,7 @@ import { generateRecipeForFood } from "@/ai/flows/generate-recipe-for-food";
 import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
 import { addRecipe } from "@/lib/firestore";
 import type { Recipe } from "@/lib/types";
+import { ai } from "@/ai/genkit";
 
 export interface FormState {
   success: boolean;
@@ -118,6 +119,28 @@ export async function generateRecipeAction(
     return {
       success: false,
       message: `An unexpected error occurred. Please try again. ${errorMessage}`,
+    };
+  }
+}
+
+export async function testConnectionAction(): Promise<{ success: boolean; message: string; }> {
+  console.log('testConnectionAction: Started.');
+  try {
+    const { text } = await ai.generate({
+      prompt: 'Explain how AI works in one short sentence.',
+    });
+
+    console.log('testConnectionAction: AI response received:', text);
+    return {
+      success: true,
+      message: text,
+    };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
+    console.error('testConnectionAction: An error occurred.', error);
+    return {
+      success: false,
+      message: `Connection test failed: ${errorMessage}`,
     };
   }
 }

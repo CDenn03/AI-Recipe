@@ -6,8 +6,8 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { UploadCloud, X } from "lucide-react";
-import { generateRecipeAction, type FormState } from "@/app/actions";
+import { UploadCloud, X, TestTubeDiagonal } from "lucide-react";
+import { generateRecipeAction, testConnectionAction, type FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -56,6 +56,32 @@ export function ImageUploader() {
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [isTesting, setIsTesting] = React.useState(false);
+
+  const handleTestConnection = async () => {
+    setIsTesting(true);
+    toast({
+      title: 'Testing Connection...',
+      description: 'Sending a request to the Gemini API.',
+    });
+    console.log("ImageUploader: Testing connection...");
+    const result = await testConnectionAction();
+    console.log("ImageUploader: Test connection result:", result);
+    if (result.success) {
+      toast({
+        title: 'Connection Successful!',
+        description: `API says: "${result.message}"`,
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Connection Failed',
+        description: result.message,
+      });
+    }
+    setIsTesting(false);
+  };
+
 
   // Handle click-based file selection
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -250,8 +276,17 @@ export function ImageUploader() {
               <p className="text-sm font-medium text-destructive">{state.message}</p>
             )}
 
-            <div className="flex justify-center">
+            <div className="flex flex-col sm:flex-row justify-center items-center gap-4">
               <SubmitButton />
+               <Button
+                type="button"
+                variant="outline"
+                onClick={handleTestConnection}
+                disabled={isTesting}
+              >
+                {isTesting ? <LoadingSpinner /> : <TestTubeDiagonal className="mr-2 h-4 w-4" />}
+                Test Connection
+              </Button>
             </div>
           </div>
         </form>
