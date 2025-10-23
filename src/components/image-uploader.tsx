@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -38,6 +39,9 @@ function LoadingSpinner() {
 
 function SubmitButton() {
   const { pending } = useFormStatus();
+  React.useEffect(() => {
+    console.log(`ImageUploader: Submit button pending state: ${pending}`);
+  }, [pending]);
   return (
     <Button type="submit" disabled={pending} size="lg" className="w-full md:w-auto">
       {pending ? <LoadingSpinner /> : "Generate Recipe"}
@@ -55,8 +59,10 @@ export function ImageUploader() {
 
   // Handle click-based file selection
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    console.log("ImageUploader: handleImageChange triggered.");
     const file = event.target.files?.[0];
     if (file) {
+      console.log(`ImageUploader: File selected via click: ${file.name}, size: ${file.size}, type: ${file.type}`);
       // Validate file size (5MB limit)
       if (file.size > 5 * 1024 * 1024) {
         toast({
@@ -64,19 +70,24 @@ export function ImageUploader() {
           title: "File Too Large",
           description: "Please upload an image smaller than 5MB.",
         });
+        console.error("ImageUploader: File size validation failed.");
         return;
       }
       const reader = new FileReader();
       reader.onloadend = () => {
         setPreview(reader.result as string);
+        console.log("ImageUploader: File preview generated.");
       };
       reader.readAsDataURL(file);
+    } else {
+      console.log("ImageUploader: No file selected.");
     }
   };
 
   // Reset file input before triggering click
   const handleAreaClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (fileInputRef.current && !preview) {
+      console.log("ImageUploader: Upload area clicked.");
        // Prevent the click from propagating to the input itself if it's somehow bubbled
       if (event.target !== fileInputRef.current) {
         fileInputRef.current.value = ""; // Reset input value
@@ -88,25 +99,29 @@ export function ImageUploader() {
   // Handle drag-and-drop
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-    setIsDragging(true);
+    if (!isDragging) setIsDragging(true);
   };
 
   const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(true);
+    console.log("ImageUploader: Drag entered.");
   };
 
   const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
+    console.log("ImageUploader: Drag left.");
   };
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
+    console.log("ImageUploader: File dropped.");
 
     const file = event.dataTransfer.files?.[0];
     if (file && fileInputRef.current) {
+      console.log(`ImageUploader: File dropped: ${file.name}, size: ${file.size}, type: ${file.type}`);
       // Validate file type and size
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
         toast({
@@ -114,6 +129,7 @@ export function ImageUploader() {
           title: "Invalid File Type",
           description: "Please upload a PNG, JPG, or WEBP image.",
         });
+        console.error("ImageUploader: Invalid file type.");
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
@@ -122,6 +138,7 @@ export function ImageUploader() {
           title: "File Too Large",
           description: "Please upload an image smaller than 5MB.",
         });
+        console.error("ImageUploader: File too large.");
         return;
       }
 
@@ -129,17 +146,20 @@ export function ImageUploader() {
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(file);
       fileInputRef.current.files = dataTransfer.files;
+      console.log("ImageUploader: File assigned to input for form submission.");
 
       // Generate preview
       const reader = new FileReader();
       reader.onloadend = () => {
         setPreview(reader.result as string);
+        console.log("ImageUploader: Dropped file preview generated.");
       };
       reader.readAsDataURL(file);
     }
   };
 
   const handleRemoveImage = () => {
+    console.log("ImageUploader: Removing image.");
     setPreview(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -147,8 +167,10 @@ export function ImageUploader() {
   };
 
   React.useEffect(() => {
+    console.log("ImageUploader: Server action state updated:", state);
     if (state.success && state.recipeId) {
       toast({ title: "Bon Appétit!", description: state.message });
+      console.log(`ImageUploader: Success! Redirecting to /recipe/${state.recipeId}`);
       router.push(`/recipe/${state.recipeId}`);
     } else if (!state.success && state.message) {
       toast({
@@ -156,6 +178,7 @@ export function ImageUploader() {
         title: "Oops!",
         description: state.message,
       });
+      console.error(`ImageUploader: Server action failed with message: "${state.message}"`);
     }
   }, [state, router, toast]);
 
