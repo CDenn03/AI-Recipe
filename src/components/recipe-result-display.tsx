@@ -25,9 +25,16 @@ type RecipeResultDisplayProps = {
 export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
   const recipeRef = React.useRef<HTMLDivElement>(null);
   
-  const parseList = (text: string) => {
+  const parseIngredients = (text: string) => {
     if (!text) return [];
-    return text.split('\n').map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
+    // Split by newline or semicolon for flexibility
+    return text.split(/\n|;/).map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
+  }
+
+  const parseInstructions = (text: string) => {
+    if (!text) return [];
+    // Split by "Step X:" or by newline followed by a number
+    return text.split(/Step \d+:|\n\d+\. /).map(item => item.trim()).filter(Boolean);
   }
 
   return (
@@ -65,14 +72,14 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3 text-primary">Ingredients</h3>
             <ul className="list-disc list-inside space-y-1 text-foreground/90">
-                {parseList(recipe.ingredients).map((ingredient, i) => <li key={i}>{ingredient}</li>)}
+                {parseIngredients(recipe.ingredients).map((ingredient, i) => <li key={i}>{ingredient}</li>)}
             </ul>
           </div>
           <Separator />
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3 text-primary">Instructions</h3>
             <div className="prose prose-sm max-w-none text-foreground/90 space-y-4">
-                {parseList(recipe.instructions).map((step, i) => <p key={i}><strong className="font-bold">Step {i+1}:</strong> {step}</p>)}
+                {parseInstructions(recipe.instructions).map((step, i) => <p key={i}><strong className="font-bold">Step {i+1}:</strong> {step}</p>)}
             </div>
           </div>
         </div>
