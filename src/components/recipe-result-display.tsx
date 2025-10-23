@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -32,7 +33,7 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
   return (
     <div className="animate-fade-in-up">
     {recipe.isFallback && (
-        <Alert className="mb-8 bg-accent/20 border-accent/50">
+        <Alert className="mb-8 bg-accent/20 border-accent/50 text-left">
             <PartyPopper className="h-4 w-4 text-accent" />
             <AlertTitle className="font-headline text-accent">Not quite food, but here's a treat!</AlertTitle>
             <AlertDescription>
@@ -41,7 +42,7 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
         </Alert>
     )}
     <Card ref={recipeRef} className="overflow-hidden shadow-xl bg-card text-left">
-      <CardHeader className="p-0">
+      <CardHeader className="relative p-0">
         {recipe.imageUrl && (
           <div className="relative w-full aspect-video">
             <Image
@@ -53,7 +54,7 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           </div>
         )}
-         <div className={`p-6 ${recipe.imageUrl ? 'absolute bottom-0' : ''}`}>
+         <div className={`p-6 ${recipe.imageUrl ? 'absolute bottom-0 w-full' : ''}`}>
           <CardTitle className={`text-3xl md:text-4xl font-headline ${recipe.imageUrl ? 'text-white' : 'text-foreground'}`}>
             {recipe.recipeName}
           </CardTitle>

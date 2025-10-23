@@ -169,7 +169,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
   const isImageSelected = !!preview;
 
   return (
-    <Card className="w-full max-w-2xl shadow-lg animate-fade-in-up animation-delay-400">
+    <Card className="w-full max-w-2xl mx-auto shadow-lg animate-fade-in-up animation-delay-400">
       <CardContent className="p-6">
         <form ref={formRef} action={formAction}>
           <div className="space-y-4">
