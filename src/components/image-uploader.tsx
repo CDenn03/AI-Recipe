@@ -32,12 +32,12 @@ function LoadingSpinner() {
   );
 }
 
-function SubmitButton() {
+function SubmitButton({ disabled }: { disabled: boolean }) {
   const { pending } = useFormStatus();
   return (
     <Button
       type="submit"
-      disabled={pending}
+      disabled={disabled || pending}
       className="w-full sm:w-auto"
     >
       {pending ? <LoadingSpinner /> : <Soup />}
@@ -208,7 +208,7 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
         <form ref={formRef} action={formAction}>
           <div className="space-y-4">
             <div
-              className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors relative aspect-video flex flex-col justify-center items-center ${
+              className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors aspect-video flex flex-col justify-center items-center ${
                 isDragging ? "border-primary bg-primary/10" : "border-muted hover:border-primary"
               } ${preview ? '' : 'cursor-pointer'}`}
               onDragOver={handleDragOver}
@@ -267,19 +267,13 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
             </div>
 
             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
-               <Button
-                type="submit"
-                disabled={!isImageSelected || useFormStatus().pending}
-              >
-                <SubmitButton />
-              </Button>
+               <SubmitButton disabled={!isImageSelected} />
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleTestConnection}
                 disabled={isTesting}
                 className="w-full sm:w-auto"
-
               >
                 {isTesting ? <LoadingSpinner /> : <TestTubeDiagonal />}
                 {isTesting ? "Testing..." : "Test Connection"}
