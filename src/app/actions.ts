@@ -144,3 +144,34 @@ export async function testConnectionAction(): Promise<{ success: boolean; messag
     };
   }
 }
+
+export async function identifyFoodAction(formData: FormData): Promise<{ success: boolean; message: string; foodName?: string; }> {
+  console.log('identifyFoodAction: Started.');
+  try {
+    const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
+
+    if (!validatedFields.success) {
+      const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
+      console.error("identifyFoodAction: Image validation failed.", errorMessage);
+      return { success: false, message: errorMessage };
+    }
+
+    const { image: imageFile } = validatedFields.data;
+    const photoDataUri = await toDataURL(imageFile);
+
+    console.log("identifyFoodAction: Calling AI to identify food...");
+    const { isFood, foodName } = await identifyFoodFromImage({ photoDataUri });
+    console.log(`identifyFoodAction: Food identification complete. Is food: ${isFood}, Food name: ${foodName}`);
+    
+    if (isFood && foodName) {
+      return { success: true, message: "Food identified successfully!", foodName: foodName };
+    } else {
+      return { success: true, message: "No food was identified in the image." };
+    }
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
+    console.error('identifyFoodAction: An error occurred.', error);
+    return { success: false, message: `Identification failed: ${errorMessage}` };
+  }
+}

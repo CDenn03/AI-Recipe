@@ -6,8 +6,8 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { UploadCloud, X, TestTubeDiagonal } from "lucide-react";
-import { generateRecipeAction, testConnectionAction, type FormState } from "@/app/actions";
+import { UploadCloud, X, TestTubeDiagonal, Soup } from "lucide-react";
+import { generateRecipeAction, testConnectionAction, identifyFoodAction, type FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -24,7 +24,7 @@ function LoadingSpinner() {
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24 24"
+      viewBox="0 0 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -56,7 +56,10 @@ export function ImageUploader() {
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
   const [isTesting, setIsTesting] = React.useState(false);
+  const [isIdentifying, setIsIdentifying] = React.useState(false);
+
 
   const handleTestConnection = async () => {
     setIsTesting(true);
@@ -80,6 +83,31 @@ export function ImageUploader() {
       });
     }
     setIsTesting(false);
+  };
+  
+  const handleIdentifyFood = async () => {
+    if (!formRef.current) return;
+    setIsIdentifying(true);
+    toast({ title: 'Identifying Food...', description: 'Please wait while we analyze the image.' });
+    console.log("ImageUploader: Identifying food...");
+    
+    const formData = new FormData(formRef.current);
+    const result = await identifyFoodAction(formData);
+
+    console.log("ImageUploader: Identify food result:", result);
+    if (result.success) {
+      toast({
+        title: 'Identification Complete',
+        description: result.foodName ? `We see: ${result.foodName}` : result.message,
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Identification Failed',
+        description: result.message,
+      });
+    }
+    setIsIdentifying(false);
   };
 
 
@@ -209,11 +237,12 @@ export function ImageUploader() {
   }, [state, router, toast]);
 
   const placeholderImage = PlaceHolderImages.find((p) => p.id === "uploader-placeholder");
+  const isImageSelected = !!preview;
 
   return (
     <Card className="w-full max-w-2xl shadow-lg animate-fade-in-up animation-delay-400">
       <CardContent className="p-6">
-        <form action={formAction}>
+        <form ref={formRef} action={formAction}>
           <div className="space-y-4">
             <div
               className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors relative aspect-video flex flex-col justify-center items-center ${
@@ -276,8 +305,17 @@ export function ImageUploader() {
               <p className="text-sm font-medium text-destructive">{state.message}</p>
             )}
 
-            <div className="flex flex-col sm:flex-row justify-center items-center gap-4">
+            <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
               <SubmitButton />
+               <Button
+                type="button"
+                variant="secondary"
+                onClick={handleIdentifyFood}
+                disabled={!isImageSelected || isIdentifying}
+              >
+                {isIdentifying ? <LoadingSpinner /> : <Soup className="mr-2 h-4 w-4" />}
+                Identify Food
+              </Button>
                <Button
                 type="button"
                 variant="outline"
