@@ -3,16 +3,19 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { UploadCloud, X, TestTubeDiagonal, Soup } from "lucide-react";
-import { generateRecipeAction, testConnectionAction } from "@/app/actions";
-import type { FormState } from "@/app/actions";
+import { UploadCloud, X, TestTubeDiagonal, Soup, UtensilsCrossed } from "lucide-react";
+import { identifyFoodAction, testConnectionAction } from "@/app/actions";
+import type { IdentifyFormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { useRouter } from "next/navigation";
+
+type ImageUploaderProps = {
+  onIdentificationComplete: (state: IdentifyFormState) => void;
+};
 
 function LoadingSpinner() {
   return (
@@ -37,42 +40,38 @@ function SubmitButton() {
   const { pending } = useFormStatus();
 
   return (
-    <Button
-      type="submit"
-      disabled={pending}
-    >
-      {pending ? <LoadingSpinner /> : <Soup className="mr-2 h-4 w-4" />}
-      Generate Recipe
+    <Button type="submit" disabled={pending}>
+      {pending ? <LoadingSpinner /> : <UtensilsCrossed className="mr-2 h-4 w-4" />}
+      Identify Food
     </Button>
   );
 }
 
-export function ImageUploader() {
+export function ImageUploader({ onIdentificationComplete }: ImageUploaderProps) {
   const { toast } = useToast();
-  const router = useRouter();
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [isTesting, setIsTesting] = React.useState(false);
 
-  const initialState: FormState = { success: false, message: "" };
-  const [state, formAction] = useActionState(generateRecipeAction, initialState);
+  const initialState: IdentifyFormState = { success: false, message: "" };
+  const [state, formAction] = useActionState(identifyFoodAction, initialState);
 
   React.useEffect(() => {
-    if (state.success && state.recipeId) {
+    if (state.success && state.result) {
       toast({
-        title: "Recipe Generated!",
-        description: "Redirecting you to your new recipe...",
+        title: "Identification Complete!",
+        description: state.result.isFood ? `We see ${state.result.foodName}.` : "We couldn't identify any food.",
       });
-      router.push(`/recipe/${state.recipeId}`);
+      onIdentificationComplete(state);
     } else if (!state.success && state.message) {
       toast({
         variant: "destructive",
-        title: "Generation Failed",
+        title: "Identification Failed",
         description: state.message,
       });
     }
-  }, [state, router, toast]);
+  }, [state, onIdentificationComplete, toast]);
 
   const handleTestConnection = async () => {
     setIsTesting(true);
@@ -157,11 +156,11 @@ export function ImageUploader() {
   const isImageSelected = !!preview;
 
   return (
-    <Card className="w-full max-w-2xl shadow-lg animate-fade-in-up animation-delay-400">
+    <Card className="w-full shadow-lg animate-fade-in-up animation-delay-400">
       <CardContent className="p-6">
         <form action={formAction} className="space-y-4">
           <div
-            className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors relative aspect-video flex flex-col justify-center items-center ${
+            className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors aspect-video flex flex-col justify-center items-center ${
               isDragging ? "border-primary bg-primary/10" : "border-muted hover:border-primary"
             } ${preview ? '' : 'cursor-pointer'}`}
             onDragOver={handleDragOver}
@@ -179,12 +178,11 @@ export function ImageUploader() {
               accept="image/png, image/jpeg, image/webp"
               onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
             />
-            {/* Hidden input to pass data URI to server action */}
             {preview && <input type="hidden" name="photoDataUri" value={preview} />}
 
             {preview ? (
               <>
-                <Image src={preview} alt="Image preview" fill className="object-contain rounded-lg" sizes="50vw" priority/>
+                <Image src={preview} alt="Image preview" fill sizes="50vw" className="object-contain rounded-lg" priority/>
                 <Button
                   type="button"
                   variant="destructive"
