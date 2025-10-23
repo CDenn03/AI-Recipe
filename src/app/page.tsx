@@ -1,8 +1,22 @@
+
+"use client";
+
+import * as React from 'react';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { ImageUploader } from '@/components/image-uploader';
+import { IdentificationResultCard } from '@/components/identification-result-card';
+import type { identifyFoodAction } from '@/app/actions';
+
+type IdentificationResult = Awaited<ReturnType<typeof identifyFoodAction>>;
 
 export default function Home() {
+  const [identificationResult, setIdentificationResult] = React.useState<IdentificationResult | null>(null);
+
+  const handleIdentification = (result: IdentificationResult) => {
+    setIdentificationResult(result);
+  };
+
   return (
     <div className="flex flex-col min-h-dvh bg-background">
       <Header />
@@ -13,7 +27,10 @@ export default function Home() {
         <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-8 animate-fade-in-up animation-delay-200">
           Got some ingredients? Don't know what to cook? Let our AI chef whip up a delicious recipe for you.
         </p>
-        <ImageUploader />
+        <ImageUploader onIdentify={handleIdentification} />
+        {identificationResult && (
+          <IdentificationResultCard result={identificationResult} />
+        )}
       </main>
       <Footer />
     </div>

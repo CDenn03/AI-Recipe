@@ -42,50 +42,42 @@ export async function generateRecipeAction(
   console.log("generateRecipeAction: Started.");
 
   try {
-    const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
-
-    if (!validatedFields.success) {
-      const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
-      console.error("generateRecipeAction: Image validation failed.", errorMessage);
-      return {
-        success: false,
-        message: errorMessage,
-      };
+    const foodName = formData.get("foodName") as string;
+    
+    // We get the raw image file from the *client-side* form.
+    // The `identifyFoodAction` already did the initial validation,
+    // but we can't fully trust client-side data.
+    // However, for this step, we mainly need the image data URI.
+    const imageFile = formData.get("image") as File | null;
+    
+    let photoDataUri: string | undefined = undefined;
+    if (imageFile && imageFile.size > 0) {
+       photoDataUri = await toDataURL(imageFile);
+       console.log("generateRecipeAction: Image converted to Data URI for storage.");
     }
 
-    const { image: imageFile } = validatedFields.data;
-    console.log(`generateRecipeAction: Image validated successfully. Name: ${imageFile.name}, Size: ${imageFile.size}`);
 
-    const photoDataUri = await toDataURL(imageFile);
-    console.log("generateRecipeAction: Image converted to Data URI.");
-
-    console.log("generateRecipeAction: Calling AI to identify food...");
-    const { isFood, foodName } = await identifyFoodFromImage({ photoDataUri });
-    console.log(`generateRecipeAction: Food identification complete. Is food: ${isFood}, Food name: ${foodName}`);
-
-    let recipeData;
-    let isFallback = false;
-
-    if (isFood && foodName) {
-      console.log("generateRecipeAction: Calling AI to generate recipe for food:", foodName);
-      const generatedRecipe = await generateRecipeForFood({ foodName });
-      recipeData = {
-        recipeName: generatedRecipe.recipeName,
-        ingredients: generatedRecipe.ingredientsList,
-        instructions: generatedRecipe.cookingInstructions,
-      };
-      console.log(`generateRecipeAction: Recipe generated: "${generatedRecipe.recipeName}"`);
-    } else {
-      console.log("generateRecipeAction: No food identified. Generating fallback recipe.");
-      isFallback = true;
-      const fallbackRecipe = await generateFallbackRecipe();
-      recipeData = {
-        recipeName: fallbackRecipe.recipeName,
-        ingredients: fallbackRecipe.ingredients,
-        instructions: fallbackRecipe.instructions,
-      };
-      console.log(`generateRecipeAction: Fallback recipe generated: "${fallbackRecipe.recipeName}"`);
+    if (!foodName) {
+        console.log("generateRecipeAction: No food name provided, generating fallback recipe.");
+        const fallbackRecipe = await generateFallbackRecipe();
+        const recipeData = {
+            recipeName: fallbackRecipe.recipeName,
+            ingredients: fallbackRecipe.ingredients,
+            instructions: fallbackRecipe.instructions,
+        };
+        const recipeId = await addRecipe({ ...recipeData, isFallback: true, nutritionalInfo: { calories: 0, protein: 0, fat: 0, carbs: 0 } });
+        return { success: true, message: "Fallback recipe generated.", recipeId };
     }
+
+
+    console.log("generateRecipeAction: Calling AI to generate recipe for food:", foodName);
+    const generatedRecipe = await generateRecipeForFood({ foodName });
+    const recipeData = {
+      recipeName: generatedRecipe.recipeName,
+      ingredients: generatedRecipe.ingredientsList,
+      instructions: generatedRecipe.cookingInstructions,
+    };
+    console.log(`generateRecipeAction: Recipe generated: "${generatedRecipe.recipeName}"`);
     
     const nutritionalInfo = {
       calories: Math.floor(Math.random() * 600) + 200,
@@ -97,9 +89,9 @@ export async function generateRecipeAction(
 
     const finalRecipe: Omit<Recipe, "id" | "createdAt"> = {
       ...recipeData,
-      isFallback,
+      isFallback: false,
       nutritionalInfo,
-      imageUrl: isFallback ? undefined : photoDataUri,
+      imageUrl: photoDataUri,
     };
 
     console.log("generateRecipeAction: Saving recipe to Firestore...");

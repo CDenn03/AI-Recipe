@@ -2,10 +2,10 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { UploadCloud, X, TestTubeDiagonal, Soup } from "lucide-react";
 import { testConnectionAction, identifyFoodAction } from "@/app/actions";
+import type { FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -30,8 +30,11 @@ function LoadingSpinner() {
   );
 }
 
-export function ImageUploader() {
-  const router = useRouter();
+type ImageUploaderProps = {
+  onIdentify: (result: Awaited<ReturnType<typeof identifyFoodAction>>) => void;
+};
+
+export function ImageUploader({ onIdentify }: ImageUploaderProps) {
   const { toast } = useToast();
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -72,11 +75,12 @@ export function ImageUploader() {
     
     const formData = new FormData(formRef.current);
     const result = await identifyFoodAction(formData);
+    onIdentify(result);
 
     console.log("ImageUploader: Identify food result:", result);
     if (result.success) {
       const description = result.foodName 
-        ? `We see: ${result.foodName}. Ingredients: ${result.ingredients}`
+        ? `We see: ${result.foodName}.`
         : result.message;
       toast({
         title: 'Identification Complete',
@@ -94,11 +98,11 @@ export function ImageUploader() {
 
   // Handle click-based file selection
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    onIdentify({ success: false, message: '' }); // Reset identification on new image
     console.log("ImageUploader: handleImageChange triggered.");
     const file = event.target.files?.[0];
     if (file) {
       console.log(`ImageUploader: File selected via click: ${file.name}, size: ${file.size}, type: ${file.type}`);
-      // Validate file size (5MB limit)
       if (file.size > 5 * 1024 * 1024) {
         toast({
           variant: "destructive",
@@ -119,19 +123,16 @@ export function ImageUploader() {
     }
   };
 
-  // Reset file input before triggering click
   const handleAreaClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (fileInputRef.current && !preview) {
       console.log("ImageUploader: Upload area clicked.");
-      // Prevent the click from propagating to the input itself if it's somehow bubbled
       if (event.target !== fileInputRef.current) {
-        fileInputRef.current.value = ""; // Reset input value
+        fileInputRef.current.value = ""; 
         fileInputRef.current.click();
       }
     }
   };
 
-  // Handle drag-and-drop
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     if (!isDragging) setIsDragging(true);
@@ -152,12 +153,12 @@ export function ImageUploader() {
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
+    onIdentify({ success: false, message: '' }); // Reset identification on new image
     console.log("ImageUploader: File dropped.");
 
     const file = event.dataTransfer.files?.[0];
     if (file && fileInputRef.current) {
       console.log(`ImageUploader: File dropped: ${file.name}, size: ${file.size}, type: ${file.type}`);
-      // Validate file type and size
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
         toast({
           variant: "destructive",
@@ -177,13 +178,11 @@ export function ImageUploader() {
         return;
       }
 
-      // Assign file to input for form submission
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(file);
       fileInputRef.current.files = dataTransfer.files;
       console.log("ImageUploader: File assigned to input for form submission.");
 
-      // Generate preview
       const reader = new FileReader();
       reader.onloadend = () => {
         setPreview(reader.result as string);
@@ -196,6 +195,7 @@ export function ImageUploader() {
   const handleRemoveImage = () => {
     console.log("ImageUploader: Removing image.");
     setPreview(null);
+    onIdentify({ success: false, message: '' }); // Reset identification
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -267,9 +267,8 @@ export function ImageUploader() {
             </div>
 
             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
-              <Button
+               <Button
                 type="button"
-                variant="secondary"
                 onClick={handleIdentifyFood}
                 disabled={!isImageSelected || isIdentifying}
               >
