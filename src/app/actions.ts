@@ -1,3 +1,4 @@
+
 "use server";
 
 import { z } from "zod";
@@ -149,6 +150,7 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
 
     if (identificationResult.isFood && identificationResult.foodName) {
       // Food identified, now generate the recipe in the same action.
+      console.log(`Food identified: ${identificationResult.foodName}. Generating recipe...`);
       const generatedRecipe = await generateRecipeForFood({ foodName: identificationResult.foodName });
       
       const recipeData = {
@@ -184,6 +186,7 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
 
     } else {
       // No food identified, generate a fallback recipe.
+      console.log("No food identified. Generating fallback recipe...");
       const fallbackRecipe = await generateFallbackRecipe();
       const recipeData = {
         recipeName: fallbackRecipe.recipeName,
