@@ -2,10 +2,12 @@
 "use client";
 
 import * as React from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import Image from "next/image";
 import { UploadCloud, X, Soup, TestTubeDiagonal } from "lucide-react";
-import { identifyFoodAction, testConnectionAction, type IdentifyFormState } from "@/app/actions";
+import { identifyFoodAction, testConnectionAction } from "@/app/actions";
+import type { IdentifyFormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -58,23 +60,34 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
   const formRef = React.useRef<HTMLFormElement>(null);
   const [isTesting, setIsTesting] = React.useState(false);
   
-  const [state, formAction] = useFormState(identifyFoodAction, { success: false, message: "" });
+  const initialState: IdentifyFormState = { success: false, message: "" };
+  const [state, formAction] = useActionState(identifyFoodAction, initialState);
   
   React.useEffect(() => {
     if (state.success) {
-      toast({
-        title: 'Identification Complete',
-        description: state.result?.foodName ? `We see: ${state.result.foodName}.` : "No food identified.",
-      });
-      onIdentificationComplete(state);
+      if (state.result?.foodName) {
+        toast({
+          title: 'Identification Complete',
+          description: `We see: ${state.result.foodName}.`,
+        });
+        onIdentificationComplete({ ...state, image: preview || undefined });
+      } else {
+         toast({
+          title: 'Identification Result',
+          description: state.message,
+        });
+        onIdentificationComplete(state);
+      }
     } else if (state.message) {
       toast({
         variant: 'destructive',
         title: 'Identification Failed',
         description: state.message,
       });
+      onIdentificationComplete(state);
     }
-  }, [state, onIdentificationComplete, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
 
   const handleTestConnection = async () => {
@@ -217,7 +230,7 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
               />
               {preview ? (
                 <>
-                  <Image src={preview} alt="Image preview" fill className="object-contain rounded-lg" />
+                  <Image src={preview} alt="Image preview" fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-contain rounded-lg" />
                   <Button
                     type="button"
                     variant="destructive"
@@ -254,7 +267,7 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
             </div>
 
             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
-              <Button
+               <Button
                 type="submit"
                 disabled={!isImageSelected || useFormStatus().pending}
               >
