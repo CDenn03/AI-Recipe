@@ -28,33 +28,33 @@ const imageSchema = z.object({
     )
 });
 
-  const toDataURL = async (file: File): Promise<string> => {
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-    return `data:${file.type};base64,${buffer.toString("base64")}`;
-  };
-
+const toDataURL = async (file: File): Promise<string> => {
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+  return `data:${file.type};base64,${buffer.toString("base64")}`;
+};
 
 export async function generateRecipeAction(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
   console.log("generateRecipeAction: Started.");
-  const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
-
-  if (!validatedFields.success) {
-    const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
-    console.error("generateRecipeAction: Image validation failed.", errorMessage);
-    return {
-      success: false,
-      message: errorMessage,
-    };
-  }
-
-  const { image: imageFile } = validatedFields.data;
-  console.log(`generateRecipeAction: Image validated successfully. Name: ${imageFile.name}, Size: ${imageFile.size}`);
 
   try {
+    const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
+
+    if (!validatedFields.success) {
+      const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
+      console.error("generateRecipeAction: Image validation failed.", errorMessage);
+      return {
+        success: false,
+        message: errorMessage,
+      };
+    }
+
+    const { image: imageFile } = validatedFields.data;
+    console.log(`generateRecipeAction: Image validated successfully. Name: ${imageFile.name}, Size: ${imageFile.size}`);
+
     const photoDataUri = await toDataURL(imageFile);
     console.log("generateRecipeAction: Image converted to Data URI.");
 
