@@ -1,4 +1,3 @@
-
 "use server";
 
 import { z } from "zod";
@@ -7,12 +6,12 @@ import { generateRecipeForFood } from "@/ai/flows/generate-recipe-for-food";
 import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
 import { addRecipe } from "@/lib/firestore";
 import type { Recipe } from "@/lib/types";
-import { ai } from "@/ai/genkit";
 
 export interface FormState {
   success: boolean;
   message: string;
   recipeId?: string;
+  recipe?: Omit<Recipe, "id" | "createdAt">;
 }
 
 export interface IdentifyFormState {
@@ -21,7 +20,6 @@ export interface IdentifyFormState {
   result?: IdentifyFoodFromImageOutput & { message?: string };
   image?: string;
 }
-
 
 const imageSchema = z.object({
   image: z
@@ -54,7 +52,10 @@ export async function generateRecipeAction(
 
   try {
     const foodName = formData.get("foodName") as string;
+    const ingredients = formData.get("ingredients") as string;
     const photoDataUri = formData.get("image") as string | undefined;
+
+    let finalRecipe: Omit<Recipe, "id" | "createdAt">;
 
     if (!foodName) {
        const fallbackRecipe = await generateFallbackRecipe();
@@ -64,48 +65,45 @@ export async function generateRecipeAction(
         instructions: fallbackRecipe.instructions,
       };
       const nutritionalInfo = { calories: 0, protein: 0, fat: 0, carbs: 0 };
-      const finalRecipe: Omit<Recipe, "id" | "createdAt"> = { 
+      finalRecipe = { 
         ...recipeData, 
         isFallback: true, 
         nutritionalInfo,
         imageUrl: photoDataUri,
       };
+    } else {
+      const generatedRecipe = await generateRecipeForFood({ foodName });
+      
+      const recipeData = {
+        recipeName: generatedRecipe.recipeName,
+        ingredients: generatedRecipe.ingredientsList,
+        instructions: generatedRecipe.cookingInstructions,
+      };
+      
+      const nutritionalInfo = {
+        calories: Math.floor(Math.random() * 600) + 200,
+        protein: Math.floor(Math.random() * 50) + 10,
+        fat: Math.floor(Math.random() * 40) + 10,
+        carbs: Math.floor(Math.random() * 80) + 20,
+      };
 
-      const recipeId = await addRecipe(finalRecipe);
-      console.log("generateRecipeAction: Fallback recipe saved with id:", recipeId);
-
-      return { success: true, message: "Fallback recipe generated.", recipeId };
+      finalRecipe = {
+        ...recipeData,
+        isFallback: false,
+        nutritionalInfo,
+        imageUrl: photoDataUri,
+      };
     }
 
-    const generatedRecipe = await generateRecipeForFood({ foodName });
+    // Temporarily skip saving to the database
+    const tempId = `temp-${Date.now()}`;
+    console.log(`generateRecipeAction: Recipe for ${foodName} would be saved with id: ${tempId}`);
     
-    const recipeData = {
-      recipeName: generatedRecipe.recipeName,
-      ingredients: generatedRecipe.ingredientsList,
-      instructions: generatedRecipe.cookingInstructions,
-    };
-    
-    const nutritionalInfo = {
-      calories: Math.floor(Math.random() * 600) + 200,
-      protein: Math.floor(Math.random() * 50) + 10,
-      fat: Math.floor(Math.random() * 40) + 10,
-      carbs: Math.floor(Math.random() * 80) + 20,
-    };
-
-    const finalRecipe: Omit<Recipe, "id" | "createdAt"> = {
-      ...recipeData,
-      isFallback: false,
-      nutritionalInfo,
-      imageUrl: photoDataUri,
-    };
-
-    const recipeId = await addRecipe(finalRecipe);
-    console.log(`generateRecipeAction: Recipe for ${foodName} saved with id: ${recipeId}`);
-
     return {
       success: true,
-      message: "Recipe generated successfully!",
-      recipeId,
+      message: "Recipe generated successfully (not saved)!",
+      recipeId: tempId,
+      recipe: finalRecipe,
     };
 
   } catch (error) {
@@ -122,32 +120,7 @@ export async function generateRecipeAction(
   }
 }
 
-export async function testConnectionAction(): Promise<{ success: boolean; message: string; }> {
-  console.log('testConnectionAction: Started.');
-  try {
-    const { text } = await ai.generate({
-      prompt: 'Explain how AI works in one short sentence.',
-    });
-
-    console.log('testConnectionAction: AI response received:', text);
-    return {
-      success: true,
-      message: text,
-    };
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-    console.error('testConnectionAction: An error occurred:', {
-      error,
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-    return {
-      success: false,
-      message: `Connection test failed: ${errorMessage}`,
-    };
-  }
-}
-
-export async function identifyFoodAction(prevState: IdentifyFormState, formData: FormData): Promise<IdentifyFormState> {
+export async function identifyFoodAction(prevState: IdentifyFormState | null, formData: FormData): Promise<IdentifyFormState> {
   console.log('identifyFoodAction: Started with formData:', Object.fromEntries(formData));
   try {
     const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
@@ -164,9 +137,9 @@ export async function identifyFoodAction(prevState: IdentifyFormState, formData:
     const identificationResult = await identifyFoodFromImage({ photoDataUri });
     
     if (identificationResult.isFood && identificationResult.foodName) {
-      return { success: true, message: "Food identified successfully!", result: identificationResult };
+      return { success: true, message: "Food identified successfully!", result: identificationResult, image: photoDataUri };
     } else {
-      return { success: true, message: "No food was identified in the image.", result: { ...identificationResult, message: "No food was identified in the image."} };
+      return { success: true, message: "No food was identified in the image.", result: { ...identificationResult, message: "No food was identified in the image."}, image: photoDataUri };
     }
 
   } catch (error) {

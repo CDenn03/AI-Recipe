@@ -1,18 +1,17 @@
-
 "use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
-import { useFormStatus } from "react-dom";
+import { useEffect, useRef } from "react";
+import { useActionState } from "react";
 import { generateRecipeAction, type IdentifyFormState, type FormState } from "@/app/actions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { AlertCircle, Soup } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { useFormStatus } from "react-dom";
+import { Button } from "./ui/button";
 
-
-function LoadingSpinner() {
+export function LoadingSpinner() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -31,33 +30,20 @@ function LoadingSpinner() {
   );
 }
 
-function SubmitButton() {
-    const { pending } = useFormStatus();
-    return (
-        <Button type="submit" disabled={pending} className="w-full">
-            {pending ? <LoadingSpinner /> : <Soup />}
-            {pending ? "Generating..." : "Generate Recipe"}
-        </Button>
-    )
+function GenerateRecipeButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={pending} className="w-full">
+      {pending ? <LoadingSpinner /> : "Generate Recipe"}
+    </Button>
+  );
 }
 
-function dataUriToURL(dataUri: string): string {
-    const byteString = atob(dataUri.split(",")[1]);
-    const mimeString = dataUri.split(",")[0].split(":")[1].split(";")[0];
-    const ab = new ArrayBuffer(byteString.length);
-    const ia = new Uint8Array(ab);
-    for (let i = 0; i < byteString.length; i++) {
-        ia[i] = byteString.charCodeAt(i);
-    }
-    const blob = new Blob([ab], { type: mimeString });
-    return URL.createObjectURL(blob);
-}
 
 type IdentificationResultCardProps = {
   result: NonNullable<IdentifyFormState['result']>;
   imagePreview?: string;
 };
-
 
 export function IdentificationResultCard({ result, imagePreview }: IdentificationResultCardProps) {
   const router = useRouter();
@@ -72,11 +58,23 @@ export function IdentificationResultCard({ result, imagePreview }: Identificatio
 
   useEffect(() => {
     if (state.success && state.recipeId) {
+      if (state.recipeId.startsWith('temp-')) {
+        // Since we are not saving, we can't redirect to a page with an ID.
+        // For debugging, we can log the recipe to the console.
+        console.log("Generated Recipe (not saved):", state.recipe);
+        toast({
+            title: "Recipe Generated (Debug)!",
+            description: "Check the console for the recipe details.",
+        });
+        // In a real scenario, you might store the recipe in local state to display it.
+        // For now, we'll stop the loading spinner and show a success message.
+      } else {
         toast({
             title: "Recipe Generated!",
             description: "Redirecting you to your new recipe...",
         });
         router.push(`/recipe/${state.recipeId}`);
+      }
     } else if (!state.success && state.message) {
         toast({
             variant: "destructive",
@@ -86,55 +84,50 @@ export function IdentificationResultCard({ result, imagePreview }: Identificatio
     }
   }, [state, router, toast]);
 
-  if (!result.foodName) {
-    return (
-      <Card className="w-full max-w-2xl mt-8 animate-fade-in-up border-destructive bg-destructive/10">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-destructive">
-            <AlertCircle />
-            Identification Failed
-          </CardTitle>
-          <CardDescription className="text-destructive/80">
-            {result.message || "We couldn't identify the food in the image. Please try another one."}
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
 
   const parseIngredients = (ingredients: string) => {
     if (!ingredients) return [];
     return ingredients.split(",").map((item) => item.trim()).filter(Boolean);
   };
 
+  const isFailed = !result.foodName;
+
   return (
-    <Card className="w-full max-w-2xl mt-8 animate-fade-in-up">
+    <Card className={`w-full max-w-2xl mt-8 animate-fade-in-up ${isFailed ? 'border-destructive bg-destructive/10' : ''}`}>
       <CardHeader>
-        <CardTitle>We see...</CardTitle>
-        <CardDescription>
-          Based on your image, it looks like you have a plate of <strong className="text-primary">{result.foodName}</strong>.
+        <CardTitle className={`flex items-center gap-2 ${isFailed ? 'text-destructive' : ''}`}>
+          {isFailed && <AlertCircle />}
+          {isFailed ? 'Identification Failed' : 'We see...'}
+        </CardTitle>
+        <CardDescription className={isFailed ? 'text-destructive/80' : ''} dangerouslySetInnerHTML={{
+          __html: isFailed 
+            ? (result.message || "We couldn't identify the food in the image. Please try another one.")
+            : `Based on your image, it looks like you have a plate of <strong class="text-primary">${result.foodName}</strong>.`
+          }}>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div>
-          <h4 className="font-semibold mb-2">Key Ingredients Identified:</h4>
-          <div className="flex flex-wrap gap-2">
-            {parseIngredients(result.ingredients || "").map((ingredient, index) => (
-              <span key={index} className="px-3 py-1 text-sm bg-muted text-muted-foreground rounded-full">
-                {ingredient}
-              </span>
-            ))}
+        {!isFailed && (
+          <div>
+            <h4 className="font-semibold mb-2">Key Ingredients Identified:</h4>
+            <div className="flex flex-wrap gap-2">
+              {parseIngredients(result.ingredients || "").map((ingredient, index) => (
+                <span key={index} className="px-3 py-1 text-sm bg-muted text-muted-foreground rounded-full">
+                  {ingredient}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <form action={formAction}>
-            <input type="hidden" name="foodName" value={result.foodName} />
+            <input type="hidden" name="foodName" value={result.foodName || ''} />
+            <input type="hidden" name="ingredients" value={result.ingredients || ''} />
             {imagePreview && (
                 <input type="hidden" name="image" value={imagePreview} />
             )}
-            <SubmitButton />
+            <GenerateRecipeButton />
         </form>
-
       </CardContent>
     </Card>
   );

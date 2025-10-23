@@ -1,19 +1,18 @@
-
 "use client";
 
 import * as React from "react";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Image from "next/image";
-import { UploadCloud, X, Soup, TestTubeDiagonal } from "lucide-react";
-import { identifyFoodAction, testConnectionAction } from "@/app/actions";
+import { UploadCloud, X, Soup } from "lucide-react";
+import { identifyFoodAction } from "@/app/actions";
 import type { IdentifyFormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
-function LoadingSpinner() {
+export function LoadingSpinner() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -46,7 +45,6 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
   );
 }
 
-
 type ImageUploaderProps = {
   onIdentificationComplete: (state: IdentifyFormState) => void;
   onReset: () => void;
@@ -58,7 +56,6 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
-  const [isTesting, setIsTesting] = React.useState(false);
   
   const initialState: IdentifyFormState = { success: false, message: "" };
   const [state, formAction] = useActionState(identifyFoodAction, initialState);
@@ -70,48 +67,22 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
           title: 'Identification Complete',
           description: `We see: ${state.result.foodName}.`,
         });
-        onIdentificationComplete({ ...state, image: preview || undefined });
       } else {
          toast({
           title: 'Identification Result',
           description: state.message,
         });
-        onIdentificationComplete(state);
       }
+      onIdentificationComplete({ ...state, image: preview || undefined });
     } else if (state.message) {
       toast({
         variant: 'destructive',
         title: 'Identification Failed',
         description: state.message,
       });
-      onIdentificationComplete(state);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
-
-
-  const handleTestConnection = async () => {
-    setIsTesting(true);
-    toast({
-      title: 'Testing Connection...',
-      description: 'Sending a request to the Gemini API.',
-    });
-    const result = await testConnectionAction();
-    if (result.success) {
-      toast({
-        title: 'Connection Successful!',
-        description: `API says: "${result.message}"`,
-      });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Connection Failed',
-        description: result.message,
-      });
-    }
-    setIsTesting(false);
-  };
-
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     onReset(); 
@@ -268,16 +239,6 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
 
             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
                <SubmitButton disabled={!isImageSelected} />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleTestConnection}
-                disabled={isTesting}
-                className="w-full sm:w-auto"
-              >
-                {isTesting ? <LoadingSpinner /> : <TestTubeDiagonal />}
-                {isTesting ? "Testing..." : "Test Connection"}
-              </Button>
             </div>
           </div>
         </form>
