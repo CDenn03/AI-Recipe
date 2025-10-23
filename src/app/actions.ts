@@ -42,7 +42,7 @@ export async function generateRecipeAction(
   if (!validatedFields.success) {
     return {
       success: false,
-      message: validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.",
+      message: validatedFields.error.flatten().formErrors[0] || "Invalid image.",
     };
   }
 
@@ -57,7 +57,7 @@ export async function generateRecipeAction(
     let isFallback = false;
 
     if (isFood && ingredients.length > 0) {
-      const generatedRecipe = await generateRecipeFromIngredients({ ingredients });
+      const generatedRecipe = await generateRecipeFromIngredients({ ingredients: ingredients as [string, ...string[]] });
       recipeData = {
         recipeName: generatedRecipe.recipeName,
         ingredients: generatedRecipe.ingredientsList,
