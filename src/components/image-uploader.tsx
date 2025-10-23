@@ -4,7 +4,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { UploadCloud, X, TestTubeDiagonal, Soup, UtensilsCrossed } from "lucide-react";
-import { identifyFoodAction, testConnectionAction } from "@/app/actions";
+import { identifyFoodAction } from "@/app/actions";
 import type { IdentifyFormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,11 +36,11 @@ function LoadingSpinner() {
   );
 }
 
-function SubmitButton() {
+function SubmitButton({ disabled }: { disabled: boolean }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={disabled || pending}>
       {pending ? <LoadingSpinner /> : <UtensilsCrossed className="mr-2 h-4 w-4" />}
       Identify Food
     </Button>
@@ -219,7 +219,7 @@ export function ImageUploader({ onIdentificationComplete }: ImageUploaderProps) 
           </div>
 
           <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
-             {isImageSelected && <SubmitButton />}
+             <SubmitButton disabled={!isImageSelected} />
             <Button
               type="button"
               variant="outline"
