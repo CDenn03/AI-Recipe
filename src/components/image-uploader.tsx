@@ -17,7 +17,7 @@ function LoadingSpinner() {
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24 24"
+      viewBox="0 0 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -32,9 +32,10 @@ function LoadingSpinner() {
 
 type ImageUploaderProps = {
   onIdentify: (result: Awaited<ReturnType<typeof identifyFoodAction>>) => void;
+  onReset: () => void;
 };
 
-export function ImageUploader({ onIdentify }: ImageUploaderProps) {
+export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
   const { toast } = useToast();
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -98,7 +99,7 @@ export function ImageUploader({ onIdentify }: ImageUploaderProps) {
 
   // Handle click-based file selection
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    onIdentify({ success: false, message: '' }); // Reset identification on new image
+    onReset(); // Reset identification on new image
     console.log("ImageUploader: handleImageChange triggered.");
     const file = event.target.files?.[0];
     if (file) {
@@ -153,7 +154,7 @@ export function ImageUploader({ onIdentify }: ImageUploaderProps) {
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
-    onIdentify({ success: false, message: '' }); // Reset identification on new image
+    onReset(); // Reset identification on new image
     console.log("ImageUploader: File dropped.");
 
     const file = event.dataTransfer.files?.[0];
@@ -195,7 +196,7 @@ export function ImageUploader({ onIdentify }: ImageUploaderProps) {
   const handleRemoveImage = () => {
     console.log("ImageUploader: Removing image.");
     setPreview(null);
-    onIdentify({ success: false, message: '' }); // Reset identification
+    onReset(); // Reset identification
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }

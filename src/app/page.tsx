@@ -17,6 +17,10 @@ export default function Home() {
     setIdentificationResult(result);
   };
 
+  const handleReset = () => {
+    setIdentificationResult(null);
+  };
+
   return (
     <div className="flex flex-col min-h-dvh bg-background">
       <Header />
@@ -27,7 +31,7 @@ export default function Home() {
         <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-8 animate-fade-in-up animation-delay-200">
           Got some ingredients? Don't know what to cook? Let our AI chef whip up a delicious recipe for you.
         </p>
-        <ImageUploader onIdentify={handleIdentification} />
+        <ImageUploader onIdentify={handleIdentification} onReset={handleReset} />
         {identificationResult && (
           <IdentificationResultCard result={identificationResult} />
         )}
