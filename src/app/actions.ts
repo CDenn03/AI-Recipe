@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { identifyFoodFromImage, type IdentifyFoodFromImageOutput } from "@/ai/flows/identify-food-from-image";
+import { identifyFoodFromImage } from "@/ai/flows/identify-food-from-image";
 import { generateRecipeForFood } from "@/ai/flows/generate-recipe-for-food";
 import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
 import { addRecipe } from "@/lib/firestore";
@@ -14,6 +14,12 @@ export interface FormState {
   recipeId?: string;
   recipe?: Omit<Recipe, "id" | "createdAt">;
 }
+
+export type IdentifyFoodFromImageOutput = {
+    isFood: boolean;
+    foodName: string;
+    ingredients: string;
+};
 
 export interface IdentifyFormState {
   success: boolean;

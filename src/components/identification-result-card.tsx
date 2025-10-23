@@ -80,7 +80,7 @@ export function IdentificationResultCard({
                 </div>
             )}
             <div className="flex flex-wrap gap-2">
-                {identificationResult.ingredients.split(',').map((ingredient) => (
+                {identificationResult.ingredients.split(',').map((ingredient: string) => (
                     <Badge key={ingredient.trim()} variant="secondary">{ingredient.trim()}</Badge>
                 ))}
             </div>
