@@ -11,6 +11,10 @@ import type { IdentifyFormState } from '@/app/actions';
 export default function Home() {
   const [identificationState, setIdentificationState] = React.useState<IdentifyFormState | null>(null);
 
+  const handleReset = () => {
+    setIdentificationState(null);
+  };
+
   return (
     <div className="flex flex-col min-h-dvh bg-background">
       <Header />
@@ -22,10 +26,15 @@ export default function Home() {
           Got some ingredients? Don't know what to cook? Let our AI chef whip up a delicious recipe for you.
         </p>
         <div className="w-full max-w-2xl">
-          <ImageUploader onIdentificationComplete={setIdentificationState} />
+          <ImageUploader onIdentificationComplete={setIdentificationState} onReset={handleReset} />
           {identificationState?.success && identificationState.result && (
             <div className="mt-8">
-              <IdentificationResultCard result={identificationState.result} image={identificationState.image} />
+              <IdentificationResultCard result={identificationState.result} imagePreview={identificationState.image} />
+            </div>
+          )}
+          {identificationState && !identificationState.success && (
+             <div className="mt-8">
+                <p className="text-destructive">{identificationState.message}</p>
             </div>
           )}
         </div>

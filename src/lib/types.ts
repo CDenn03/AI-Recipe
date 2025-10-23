@@ -7,13 +7,18 @@ export type NutritionalInfo = {
   carbs: number;
 };
 
-export type Recipe = {
+export interface Recipe {
   id: string;
-  isFallback: boolean;
   recipeName: string;
   ingredients: string;
   instructions: string;
+  isFallback: boolean;
+  nutritionalInfo: {
+    calories: number;
+    protein: number;
+    fat: number;
+    carbs: number;
+  };
   imageUrl?: string;
-  nutritionalInfo: NutritionalInfo;
-  createdAt: FieldValue;
-};
+  createdAt: string;
+}

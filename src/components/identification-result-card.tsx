@@ -1,22 +1,17 @@
-
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
-import { generateRecipeAction, type GenerateRecipeFormState } from "@/app/actions";
-import type { IdentifyFoodFromImageOutput } from "@/ai/flows/identify-food-from-image";
-import { Badge } from "@/components/ui/badge";
-import { Soup, PartyPopper } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { useEffect, useState } from "react";
+import { generateRecipeAction } from "@/app/actions";
+import type { identifyFoodAction } from "@/app/actions";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { AlertCircle } from "lucide-react";
+
+type IdentificationResult = Awaited<ReturnType<typeof identifyFoodAction>>;
 
 type IdentificationResultCardProps = {
-  result: IdentifyFoodFromImageOutput;
-  image?: string;
+  result: IdentificationResult;
+  imagePreview?: string;
 };
 
 function LoadingSpinner() {
@@ -25,7 +20,7 @@ function LoadingSpinner() {
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24 24"
+      viewBox="0 0 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -38,87 +33,128 @@ function LoadingSpinner() {
   );
 }
 
-function SubmitButton() {
-  const { pending } = useFormStatus();
-
-  return (
-    <Button
-      type="submit"
-      disabled={pending}
-      className="w-full sm:w-auto"
-    >
-      {pending ? <LoadingSpinner /> : <Soup className="mr-2 h-4 w-4" />}
-      Generate Recipe
-    </Button>
-  );
+function dataUriToFile(dataUri: string): File {
+  const byteString = atob(dataUri.split(",")[1]);
+  const mimeString = dataUri.split(",")[0].split(":")[1].split(";")[0];
+  const ab = new ArrayBuffer(byteString.length);
+  const ia = new Uint8Array(ab);
+  for (let i = 0; i < byteString.length; i++) {
+    ia[i] = byteString.charCodeAt(i);
+  }
+  const blob = new Blob([ab], { type: mimeString });
+  return new File([blob], "uploaded_image", { type: mimeString });
 }
 
-export function IdentificationResultCard({ result, image }: IdentificationResultCardProps) {
-  const router = useRouter();
-  const { toast } = useToast();
+export function IdentificationResultCard({ result, imagePreview }: IdentificationResultCardProps) {
+  const [recipeState, setRecipeState] = useState<{
+    loading: boolean;
+    error?: string;
+    data?: any;
+  }>({ loading: false });
 
-  const initialState: GenerateRecipeFormState = { success: false, message: "" };
-  const [state, formAction] = useActionState(generateRecipeAction, initialState);
-
-  React.useEffect(() => {
-    if (state.success && state.recipeId) {
-      toast({
-        title: "Recipe Generated!",
-        description: "Redirecting you to your new recipe...",
-      });
-      router.push(`/recipe/${state.recipeId}`);
-    } else if (!state.success && state.message) {
-      toast({
-        variant: "destructive",
-        title: "Generation Failed",
-        description: state.message,
-      });
+  useEffect(() => {
+    if (result.success && result.foodName) {
+      setRecipeState({ loading: true });
+      const formData = new FormData();
+      formData.append("foodName", result.foodName);
+      if (imagePreview) {
+        const file = dataUriToFile(imagePreview);
+        formData.append("image", file);
+      }
+      generateRecipeAction({} as any, formData)
+        .then((res) => {
+          if (res.success) {
+            setRecipeState({ loading: false, data: res.recipe });
+          } else {
+            setRecipeState({ loading: false, error: res.message });
+          }
+        })
+        .catch((error) => {
+          setRecipeState({ loading: false, error: error.message });
+        });
     }
-  }, [state, router, toast]);
+  }, [result, imagePreview]);
 
-  const ingredients = result.ingredients.split(',').map(i => i.trim()).filter(Boolean);
+  if (!result.success || !result.foodName) {
+    return (
+      <Card className="w-full max-w-2xl mt-8 animate-fade-in-up border-destructive bg-destructive/10">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-destructive">
+            <AlertCircle />
+            Identification Failed
+          </CardTitle>
+          <CardDescription className="text-destructive/80">
+            {result.message || "We couldn't identify the food in the image. Please try another one."}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  const parseIngredients = (ingredients: string) => {
+    if (!ingredients) return [];
+    return ingredients.split(",").map((item) => item.trim()).filter(Boolean);
+  };
 
   return (
-    <Card className="animate-fade-in-up">
+    <Card className="w-full max-w-2xl mt-8 animate-fade-in-up">
       <CardHeader>
-        {result.isFood ? (
-          <>
-            <CardTitle>We see {result.foodName}!</CardTitle>
-            <CardDescription>
-              Here are the main ingredients we identified. Ready to cook?
-            </CardDescription>
-          </>
-        ) : (
-          <CardTitle>Not quite food...</CardTitle>
-        )}
+        <CardTitle>We see...</CardTitle>
+        <CardDescription>
+          Based on your image, it looks like you have a plate of <strong className="text-primary">{result.foodName}</strong>.
+        </CardDescription>
       </CardHeader>
-      <CardContent>
-        {result.isFood ? (
+      <CardContent className="space-y-6">
+        <div>
+          <h4 className="font-semibold mb-2">Key Ingredients Identified:</h4>
           <div className="flex flex-wrap gap-2">
-            {ingredients.map((ingredient) => (
-              <Badge key={ingredient} variant="secondary">{ingredient}</Badge>
+            {parseIngredients(result.ingredients || "").map((ingredient, index) => (
+              <span key={index} className="px-3 py-1 text-sm bg-muted text-muted-foreground rounded-full">
+                {ingredient}
+              </span>
             ))}
           </div>
-        ) : (
-          <Alert>
-              <PartyPopper className="h-4 w-4" />
-              <AlertTitle>No food detected!</AlertTitle>
-              <AlertDescription>
-                We couldn't find any food in your image, but we can still whip up a surprise dessert recipe for you.
-              </AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-      <CardFooter>
-        <form action={formAction} className="w-full">
-          <input type="hidden" name="foodName" value={result.isFood ? result.foodName : ''} />
-          {image && <input type="hidden" name="photoDataUri" value={image} />}
-          <SubmitButton />
-          {!state.success && state.message && (
-            <p className="mt-2 text-sm text-destructive">{state.message}</p>
+        </div>
+
+        <div>
+          <h4 className="font-semibold mb-2">Generated Recipe:</h4>
+          {recipeState.loading && (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <LoadingSpinner />
+              Generating recipe...
+            </div>
           )}
-        </form>
-      </CardFooter>
+          {recipeState.error && (
+            <p className="text-destructive">{recipeState.error}</p>
+          )}
+          {recipeState.data && (
+            <div className="space-y-4">
+              <h5 className="font-medium text-lg">{recipeState.data.recipeName}</h5>
+              <div>
+                <h6 className="font-semibold mb-1">Ingredients:</h6>
+                <ul className="list-disc pl-5 space-y-1">
+                  {recipeState.data.ingredients.map((ingredient: string, index: number) => (
+                    <li key={index}>{ingredient}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h6 className="font-semibold mb-1">Instructions:</h6>
+                <p className="whitespace-pre-wrap">{recipeState.data.instructions}</p>
+              </div>
+              <div>
+                <h6 className="font-semibold mb-1">Nutritional Info (per serving):</h6>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>Calories: {recipeState.data.nutritionalInfo.calories}</li>
+                  <li>Protein: {recipeState.data.nutritionalInfo.protein}g</li>
+                  <li>Fat: {recipeState.data.nutritionalInfo.fat}g</li>
+                  <li>Carbs: {recipeState.data.nutritionalInfo.carbs}g</li>
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+      </CardContent>
     </Card>
   );
 }
