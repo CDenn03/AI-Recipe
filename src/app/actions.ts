@@ -2,8 +2,8 @@
 "use server";
 
 import { z } from "zod";
-import { detectIngredientsFromImage } from "@/ai/flows/detect-ingredients-from-image";
-import { generateRecipeFromIngredients } from "@/ai/flows/generate-recipe-from-ingredients";
+import { identifyFoodFromImage } from "@/ai/flows/identify-food-from-image";
+import { generateRecipeForFood } from "@/ai/flows/generate-recipe-for-food";
 import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
 import { addRecipe } from "@/lib/firestore";
 import type { Recipe } from "@/lib/types";
@@ -58,16 +58,16 @@ export async function generateRecipeAction(
     const photoDataUri = await toDataURL(imageFile);
     console.log("generateRecipeAction: Image converted to Data URI.");
 
-    console.log("generateRecipeAction: Calling AI to detect ingredients...");
-    const { isFood, ingredients } = await detectIngredientsFromImage({ photoDataUri });
-    console.log(`generateRecipeAction: Ingredient detection complete. Is food: ${isFood}, Ingredients found: ${ingredients.length}`);
+    console.log("generateRecipeAction: Calling AI to identify food...");
+    const { isFood, foodName } = await identifyFoodFromImage({ photoDataUri });
+    console.log(`generateRecipeAction: Food identification complete. Is food: ${isFood}, Food name: ${foodName}`);
 
     let recipeData;
     let isFallback = false;
 
-    if (isFood && ingredients.length > 0) {
-      console.log("generateRecipeAction: Calling AI to generate recipe from ingredients:", ingredients);
-      const generatedRecipe = await generateRecipeFromIngredients({ ingredients: ingredients as [string, ...string[]] });
+    if (isFood && foodName) {
+      console.log("generateRecipeAction: Calling AI to generate recipe for food:", foodName);
+      const generatedRecipe = await generateRecipeForFood({ foodName });
       recipeData = {
         recipeName: generatedRecipe.recipeName,
         ingredients: generatedRecipe.ingredientsList,
@@ -75,7 +75,7 @@ export async function generateRecipeAction(
       };
       console.log(`generateRecipeAction: Recipe generated: "${generatedRecipe.recipeName}"`);
     } else {
-      console.log("generateRecipeAction: No food/ingredients detected. Generating fallback recipe.");
+      console.log("generateRecipeAction: No food identified. Generating fallback recipe.");
       isFallback = true;
       const fallbackRecipe = await generateFallbackRecipe();
       recipeData = {
