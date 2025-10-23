@@ -14,22 +14,13 @@ export interface FormState {
   success: boolean;
   message: string;
   recipeId?: string;
-  recipe?: Recipe;
+  recipe?: Omit<Recipe, "createdAt"> & { createdAt: null }; // Ensure createdAt is serializable
 }
 
 const dataUriSchema = z.string().refine(
   (val) => val.startsWith('data:image/'),
   { message: "Invalid image data URI" }
 );
-
-const toDataURL = async (file: File): Promise<string> => {
-  console.log(`toDataURL: Converting file ${file.name} (size: ${file.size}, type: ${file.type}) to Data URI.`);
-  const bytes = await file.arrayBuffer();
-  const buffer = Buffer.from(bytes);
-  const dataUri = `data:${file.type};base64,${buffer.toString("base64")}`;
-  console.log("toDataURL: Data URI generated successfully.");
-  return dataUri;
-};
 
 export async function generateRecipeAction(
   prevState: FormState,
@@ -52,8 +43,6 @@ export async function generateRecipeAction(
       }
     }
     
-    const createdAt: FieldValue = serverTimestamp();
-
     if (!foodName) {
       console.log("generateRecipeAction: No food name provided, generating fallback recipe.");
       const fallbackRecipe = await generateFallbackRecipe();
@@ -64,11 +53,10 @@ export async function generateRecipeAction(
         instructions: fallbackRecipe.instructions,
       };
       const nutritionalInfo = { calories: 0, protein: 0, fat: 0, carbs: 0 };
-      const finalRecipe: Omit<Recipe, "id"> = { 
+      const finalRecipe: Omit<Recipe, "id" | "createdAt"> = { 
         ...recipeData, 
         isFallback: true, 
         nutritionalInfo, 
-        createdAt,
         imageUrl: photoDataUri,
       };
       console.log("generateRecipeAction: Fallback recipe data prepared:", finalRecipe);
@@ -78,7 +66,7 @@ export async function generateRecipeAction(
         success: true, 
         message: "Fallback recipe generated (not saved).", 
         recipeId, 
-        recipe: { ...finalRecipe, id: recipeId } 
+        recipe: { ...finalRecipe, id: recipeId, createdAt: null } 
       };
     }
 
@@ -101,23 +89,24 @@ export async function generateRecipeAction(
     };
     console.log("generateRecipeAction: Generated mock nutritional info:", nutritionalInfo);
 
-    const finalRecipe: Omit<Recipe, "id"> = {
+    const finalRecipe: Omit<Recipe, "id" | "createdAt"> = {
       ...recipeData,
       isFallback: false,
       nutritionalInfo,
       imageUrl: photoDataUri,
-      createdAt,
     };
     console.log("generateRecipeAction: Final recipe data prepared:", finalRecipe);
 
+    // Bypassing Firestore for debugging
     console.log("generateRecipeAction: Skipping addRecipe for debugging.");
     const recipeId = `temp-${Date.now()}`;
+    // const recipeId = await addRecipe({ ...finalRecipe, createdAt: serverTimestamp() });
 
     return {
       success: true,
       message: "Recipe generated successfully (not saved)!",
       recipeId,
-      recipe: { ...finalRecipe, id: recipeId },
+      recipe: { ...finalRecipe, id: recipeId, createdAt: null },
     };
 
   } catch (error) {
@@ -176,18 +165,14 @@ const imageFileSchema = z.object({
 export async function identifyFoodAction(formData: FormData): Promise<{ success: boolean; message: string; foodName?: string; ingredients?: string; photoDataUri?: string; }> {
   console.log('identifyFoodAction: Started with formData:', Object.fromEntries(formData));
   try {
-    const validatedFields = imageFileSchema.safeParse({ image: formData.get("image") });
+    const photoDataUriFromForm = formData.get("photoDataUri") as string | null;
 
-    if (!validatedFields.success) {
-      const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
-      console.error("identifyFoodAction: Image validation failed:", errorMessage, validatedFields.error);
-      return { success: false, message: errorMessage };
+    if (!photoDataUriFromForm) {
+      return { success: false, message: "No image data provided." };
     }
 
-    const { image: imageFile } = validatedFields.data;
-    console.log(`identifyFoodAction: Validated image file: ${imageFile.name}, size: ${imageFile.size}, type: ${imageFile.type}`);
-    const photoDataUri = await toDataURL(imageFile);
-    console.log("identifyFoodAction: Image converted to Data URI:", photoDataUri.slice(0, 50) + "...");
+    console.log("identifyFoodAction: Image data URI found:", photoDataUriFromForm.slice(0, 50) + "...");
+    const photoDataUri = photoDataUriFromForm;
 
     console.log("identifyFoodAction: Calling AI to identify food...");
     const { isFood, foodName, ingredients } = await identifyFoodFromImage({ photoDataUri });
@@ -196,7 +181,7 @@ export async function identifyFoodAction(formData: FormData): Promise<{ success:
     if (isFood && foodName) {
       return { success: true, message: "Food identified successfully!", foodName, ingredients, photoDataUri };
     } else {
-      return { success: true, message: "No food was identified in the image." };
+      return { success: true, message: "No food was identified in the image.", photoDataUri };
     }
 
   } catch (error) {
