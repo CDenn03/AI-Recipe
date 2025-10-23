@@ -5,15 +5,18 @@ import * as React from 'react';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { ImageUploader } from '@/components/image-uploader';
-import { IdentificationResultCard } from '@/components/identification-result-card';
+import { RecipeResultDisplay } from '@/components/recipe-result-display';
 import type { IdentifyFormState } from '@/app/actions';
+import type { Recipe } from '@/lib/types';
 
 export default function Home() {
-  const [identificationState, setIdentificationState] = React.useState<IdentifyFormState | null>(null);
+  const [resultState, setResultState] = React.useState<IdentifyFormState | null>(null);
 
   const handleReset = () => {
-    setIdentificationState(null);
+    setResultState(null);
   };
+
+  const recipe = resultState?.success ? resultState.recipe : undefined;
 
   return (
     <div className="flex flex-col min-h-dvh bg-background">
@@ -25,16 +28,21 @@ export default function Home() {
         <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-8 animate-fade-in-up animation-delay-200">
           Got some ingredients? Don't know what to cook? Let our AI chef whip up a delicious recipe for you.
         </p>
-        <div className="w-full max-w-2xl">
-          <ImageUploader onIdentificationComplete={setIdentificationState} onReset={handleReset} />
-          {identificationState?.success && identificationState.result && (
-            <div className="mt-8">
-              <IdentificationResultCard result={identificationState.result} imagePreview={identificationState.image} />
+        <div className="w-full max-w-4xl">
+          {!recipe && (
+             <ImageUploader onComplete={setResultState} onReset={handleReset} />
+          )}
+         
+          {resultState && !resultState.success && (
+             <div className="mt-8">
+                <p className="text-destructive">{resultState.message}</p>
             </div>
           )}
-          {identificationState && !identificationState.success && (
-             <div className="mt-8">
-                <p className="text-destructive">{identificationState.message}</p>
+
+          {recipe && (
+            <div className="mt-8">
+              <RecipeResultDisplay recipe={recipe as Omit<Recipe, 'createdAt' | 'id'>} />
+              <button onClick={handleReset} className="mt-8 px-4 py-2 bg-primary text-primary-foreground rounded-md">Try another one</button>
             </div>
           )}
         </div>

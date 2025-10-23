@@ -7,6 +7,7 @@ import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
 import { addRecipe } from "@/lib/firestore";
 import type { Recipe } from "@/lib/types";
 
+// This state is now unused but kept for potential future use with a separate generation step.
 export interface FormState {
   success: boolean;
   message: string;
@@ -19,6 +20,7 @@ export interface IdentifyFormState {
   message: string;
   result?: IdentifyFoodFromImageOutput & { message?: string };
   image?: string;
+  recipe?: Omit<Recipe, "id" | "createdAt">;
 }
 
 const imageSchema = z.object({
@@ -44,6 +46,7 @@ const toDataURL = async (file: File): Promise<string> => {
   return dataUri;
 };
 
+// This function is no longer called directly from the UI but is kept for potential future use.
 export async function generateRecipeAction(
   prevState: FormState,
   formData: FormData
@@ -94,7 +97,7 @@ export async function generateRecipeAction(
         imageUrl: photoDataUri,
       };
     }
-
+    
     // Temporarily skip saving to the database
     const tempId = `temp-${Date.now()}`;
     console.log(`generateRecipeAction: Recipe for ${foodName} would be saved with id: ${tempId}`);
@@ -136,10 +139,69 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
 
     const identificationResult = await identifyFoodFromImage({ photoDataUri });
     
+    let finalRecipe: Omit<Recipe, "id" | "createdAt"> | undefined = undefined;
+
     if (identificationResult.isFood && identificationResult.foodName) {
-      return { success: true, message: "Food identified successfully!", result: identificationResult, image: photoDataUri };
+      // Food identified, now generate the recipe in the same action.
+      const generatedRecipe = await generateRecipeForFood({ foodName: identificationResult.foodName });
+      
+      const recipeData = {
+        recipeName: generatedRecipe.recipeName,
+        ingredients: generatedRecipe.ingredientsList,
+        instructions: generatedRecipe.cookingInstructions,
+      };
+      
+      const nutritionalInfo = {
+        calories: Math.floor(Math.random() * 600) + 200,
+        protein: Math.floor(Math.random() * 50) + 10,
+        fat: Math.floor(Math.random() * 40) + 10,
+        carbs: Math.floor(Math.random() * 80) + 20,
+      };
+
+      finalRecipe = {
+        ...recipeData,
+        isFallback: false,
+        nutritionalInfo,
+        imageUrl: photoDataUri,
+      };
+
+      // Don't save to database for now
+      console.log("Generated Recipe (not saved):", finalRecipe);
+
+      return { 
+        success: true, 
+        message: "Recipe generated successfully!", 
+        result: identificationResult, 
+        image: photoDataUri,
+        recipe: finalRecipe
+      };
+
     } else {
-      return { success: true, message: "No food was identified in the image.", result: { ...identificationResult, message: "No food was identified in the image."}, image: photoDataUri };
+      // No food identified, generate a fallback recipe.
+      const fallbackRecipe = await generateFallbackRecipe();
+      const recipeData = {
+        recipeName: fallbackRecipe.recipeName,
+        ingredients: fallbackRecipe.ingredients,
+        instructions: fallbackRecipe.instructions,
+      };
+      const nutritionalInfo = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+      finalRecipe = { 
+        ...recipeData, 
+        isFallback: true, 
+        nutritionalInfo,
+        imageUrl: photoDataUri,
+      };
+
+      // Don't save to database for now
+      console.log("Generated Fallback Recipe (not saved):", finalRecipe);
+      
+      return { 
+        success: true, 
+        message: "No food was identified, but here's a fallback recipe.", 
+        result: { ...identificationResult, message: "No food was identified in the image."}, 
+        image: photoDataUri,
+        recipe: finalRecipe
+      };
     }
 
   } catch (error) {
@@ -149,6 +211,6 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
       stack: error instanceof Error ? error.stack : undefined,
       formData: Object.fromEntries(formData),
     });
-    return { success: false, message: `Identification failed: ${errorMessage}` };
+    return { success: false, message: `Action failed: ${errorMessage}` };
   }
 }

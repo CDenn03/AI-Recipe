@@ -40,17 +40,17 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
       className="w-full sm:w-auto"
     >
       {pending ? <LoadingSpinner /> : <Soup />}
-      {pending ? "Identifying..." : "Identify Food"}
+      {pending ? "Generating..." : "Generate Recipe"}
     </Button>
   );
 }
 
 type ImageUploaderProps = {
-  onIdentificationComplete: (state: IdentifyFormState) => void;
+  onComplete: (state: IdentifyFormState) => void;
   onReset: () => void;
 };
 
-export function ImageUploader({ onIdentificationComplete, onReset }: ImageUploaderProps) {
+export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
   const { toast } = useToast();
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -61,25 +61,19 @@ export function ImageUploader({ onIdentificationComplete, onReset }: ImageUpload
   const [state, formAction] = useActionState(identifyFoodAction, initialState);
   
   React.useEffect(() => {
-    if (state.success) {
-      if (state.result?.foodName) {
-        toast({
-          title: 'Identification Complete',
-          description: `We see: ${state.result.foodName}.`,
-        });
-      } else {
-         toast({
-          title: 'Identification Result',
-          description: state.message,
-        });
-      }
-      onIdentificationComplete({ ...state, image: preview || undefined });
-    } else if (state.message) {
+    if (state.success && state.recipe) {
+      toast({
+        title: 'Recipe Generated!',
+        description: `We've created a recipe for ${state.recipe.recipeName}.`,
+      });
+      onComplete({ ...state, image: preview || undefined });
+    } else if (!state.success && state.message) {
       toast({
         variant: 'destructive',
-        title: 'Identification Failed',
+        title: 'Generation Failed',
         description: state.message,
       });
+      onComplete(state);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
