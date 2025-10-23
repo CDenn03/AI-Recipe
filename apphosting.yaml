@@ -5,3 +5,5 @@ runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
   maxInstances: 1
+  # Set the service timeout to 120 seconds to allow for longer-running AI operations.
+  timeoutSeconds: 120
