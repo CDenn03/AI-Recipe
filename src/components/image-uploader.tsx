@@ -1,22 +1,15 @@
-
 "use client";
 
 import * as React from "react";
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { UploadCloud, X, TestTubeDiagonal, Soup } from "lucide-react";
-import { generateRecipeAction, testConnectionAction, identifyFoodAction, type FormState } from "@/app/actions";
+import { UploadCloud, X, TestTubeDiagonal, Soup, Bot } from "lucide-react";
+import { generateRecipeAction, testConnectionAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-
-const initialState: FormState = {
-  success: false,
-  message: "",
-};
+import { useFormState, useFormStatus } from "react-dom";
 
 function LoadingSpinner() {
   return (
@@ -24,7 +17,7 @@ function LoadingSpinner() {
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -39,27 +32,45 @@ function LoadingSpinner() {
 
 function SubmitButton() {
   const { pending } = useFormStatus();
-  React.useEffect(() => {
-    console.log(`ImageUploader: Submit button pending state: ${pending}`);
-  }, [pending]);
   return (
-    <Button type="submit" disabled={pending} size="lg" className="w-full md:w-auto">
-      {pending ? <LoadingSpinner /> : "Generate Recipe"}
+    <Button type="submit" disabled={pending}>
+      {pending ? <LoadingSpinner /> : <Bot className="mr-2 h-4 w-4" />}
+      Generate Recipe
     </Button>
   );
 }
 
+
 export function ImageUploader() {
-  const [state, formAction] = useActionState(generateRecipeAction, initialState);
   const router = useRouter();
   const { toast } = useToast();
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const formRef = React.useRef<HTMLFormElement>(null);
   const [isTesting, setIsTesting] = React.useState(false);
-  const [isIdentifying, setIsIdentifying] = React.useState(false);
 
+  const initialState = { success: false, message: "" };
+  const [state, formAction] = useFormState(generateRecipeAction, initialState);
+
+  React.useEffect(() => {
+    console.log("ImageUploader: Form state changed.", state);
+    if (state.success) {
+      toast({
+        title: "Success!",
+        description: state.message,
+      });
+      if (state.recipeId) {
+        console.log(`ImageUploader: Navigating to /recipe/${state.recipeId}`);
+        router.push(`/recipe/${state.recipeId}`);
+      }
+    } else if (state.message) {
+      toast({
+        variant: "destructive",
+        title: "Oh no! Something went wrong.",
+        description: state.message,
+      });
+    }
+  }, [state, router, toast]);
 
   const handleTestConnection = async () => {
     setIsTesting(true);
@@ -84,43 +95,12 @@ export function ImageUploader() {
     }
     setIsTesting(false);
   };
-  
-  const handleIdentifyFood = async () => {
-    if (!formRef.current) return;
-    setIsIdentifying(true);
-    toast({ title: 'Identifying Food...', description: 'Please wait while we analyze the image.' });
-    console.log("ImageUploader: Identifying food...");
-    
-    const formData = new FormData(formRef.current);
-    const result = await identifyFoodAction(formData);
 
-    console.log("ImageUploader: Identify food result:", result);
-    if (result.success) {
-      const description = result.foodName 
-        ? `We see: ${result.foodName}. Ingredients: ${result.ingredients}`
-        : result.message;
-      toast({
-        title: 'Identification Complete',
-        description: description,
-      });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Identification Failed',
-        description: result.message,
-      });
-    }
-    setIsIdentifying(false);
-  };
-
-
-  // Handle click-based file selection
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     console.log("ImageUploader: handleImageChange triggered.");
     const file = event.target.files?.[0];
     if (file) {
       console.log(`ImageUploader: File selected via click: ${file.name}, size: ${file.size}, type: ${file.type}`);
-      // Validate file size (5MB limit)
       if (file.size > 5 * 1024 * 1024) {
         toast({
           variant: "destructive",
@@ -141,19 +121,16 @@ export function ImageUploader() {
     }
   };
 
-  // Reset file input before triggering click
   const handleAreaClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (fileInputRef.current && !preview) {
       console.log("ImageUploader: Upload area clicked.");
-       // Prevent the click from propagating to the input itself if it's somehow bubbled
       if (event.target !== fileInputRef.current) {
-        fileInputRef.current.value = ""; // Reset input value
+        fileInputRef.current.value = "";
         fileInputRef.current.click();
       }
     }
   };
 
-  // Handle drag-and-drop
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     if (!isDragging) setIsDragging(true);
@@ -179,7 +156,6 @@ export function ImageUploader() {
     const file = event.dataTransfer.files?.[0];
     if (file && fileInputRef.current) {
       console.log(`ImageUploader: File dropped: ${file.name}, size: ${file.size}, type: ${file.type}`);
-      // Validate file type and size
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
         toast({
           variant: "destructive",
@@ -199,13 +175,11 @@ export function ImageUploader() {
         return;
       }
 
-      // Assign file to input for form submission
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(file);
       fileInputRef.current.files = dataTransfer.files;
       console.log("ImageUploader: File assigned to input for form submission.");
 
-      // Generate preview
       const reader = new FileReader();
       reader.onloadend = () => {
         setPreview(reader.result as string);
@@ -223,29 +197,13 @@ export function ImageUploader() {
     }
   };
 
-  React.useEffect(() => {
-    console.log("ImageUploader: Server action state updated:", state);
-    if (state.success && state.recipeId) {
-      toast({ title: "Bon Appétit!", description: state.message });
-      console.log(`ImageUploader: Success! Redirecting to /recipe/${state.recipeId}`);
-      router.push(`/recipe/${state.recipeId}`);
-    } else if (!state.success && state.message) {
-      toast({
-        variant: "destructive",
-        title: "Oops!",
-        description: state.message,
-      });
-      console.error(`ImageUploader: Server action failed with message: "${state.message}"`);
-    }
-  }, [state, router, toast]);
-
   const placeholderImage = PlaceHolderImages.find((p) => p.id === "uploader-placeholder");
   const isImageSelected = !!preview;
 
   return (
     <Card className="w-full max-w-2xl shadow-lg animate-fade-in-up animation-delay-400">
       <CardContent className="p-6">
-        <form ref={formRef} action={formAction}>
+        <form action={formAction}>
           <div className="space-y-4">
             <div
               className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors relative aspect-video flex flex-col justify-center items-center ${
@@ -264,7 +222,7 @@ export function ImageUploader() {
                 type="file"
                 name="image"
                 id="image"
-                className="hidden" // Keep it hidden, not visually affecting layout
+                className="hidden"
                 accept="image/png, image/jpeg, image/webp"
                 onChange={handleImageChange}
               />
@@ -277,7 +235,7 @@ export function ImageUploader() {
                     size="icon"
                     className="absolute top-2 right-2 z-20 h-8 w-8 rounded-full"
                     onClick={(e) => {
-                      e.stopPropagation(); // Prevent triggering handleAreaClick
+                      e.stopPropagation();
                       handleRemoveImage();
                     }}
                   >
@@ -304,22 +262,9 @@ export function ImageUploader() {
               )}
             </div>
 
-            {state.message && !state.success && (
-              <p className="text-sm font-medium text-destructive">{state.message}</p>
-            )}
-
             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
               <SubmitButton />
-               <Button
-                type="button"
-                variant="secondary"
-                onClick={handleIdentifyFood}
-                disabled={!isImageSelected || isIdentifying}
-              >
-                {isIdentifying ? <LoadingSpinner /> : <Soup className="mr-2 h-4 w-4" />}
-                Identify Food
-              </Button>
-               <Button
+              <Button
                 type="button"
                 variant="outline"
                 onClick={handleTestConnection}

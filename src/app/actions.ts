@@ -87,7 +87,6 @@ export async function generateRecipeAction(
       console.log(`generateRecipeAction: Fallback recipe generated: "${fallbackRecipe.recipeName}"`);
     }
     
-    // Mock nutritional data
     const nutritionalInfo = {
       calories: Math.floor(Math.random() * 600) + 200,
       protein: Math.floor(Math.random() * 50) + 10,
