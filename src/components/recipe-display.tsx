@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -14,10 +15,9 @@ import {
 import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
 import type { Recipe } from "@/lib/types";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -67,15 +67,18 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
         const canvasWidth = canvas.width;
         const canvasHeight = canvas.height;
         const ratio = canvasWidth / canvasHeight;
-        const width = pdfWidth - 20; // with margin
-        const height = width / ratio;
+        let width = pdfWidth - 20; // with margin
+        let height = width / ratio;
         
         if (height > pdfHeight - 20) {
-            // content is too tall, would need multipage logic
-            pdf.addImage(imgData, "PNG", 10, 10, width, height, undefined, 'FAST');
-        } else {
-            pdf.addImage(imgData, "PNG", 10, 10, width, height);
+            // content is too tall, let's scale it down to fit the page
+            height = pdfHeight - 20;
+            width = height * ratio;
         }
+        
+        const x = (pdfWidth - width) / 2; // center horizontally
+
+        pdf.addImage(imgData, "PNG", x, 10, width, height);
 
         pdf.save(`${recipe.recipeName.replace(/ /g, "_")}.pdf`);
         setIsDownloading(false);
@@ -88,7 +91,8 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
   };
 
   const parseList = (text: string) => {
-    return text.split('\n').map(item => item.trim().replace(/^- /, '')).filter(Boolean);
+    if (!text) return [];
+    return text.split('\n').map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
   }
 
   return (
@@ -102,7 +106,7 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
             </AlertDescription>
         </Alert>
     )}
-    <Card ref={recipeRef} className="overflow-hidden shadow-xl">
+    <Card ref={recipeRef} className="overflow-hidden shadow-xl bg-card">
       <CardHeader className="p-0">
         {recipe.imageUrl && (
           <div className="relative w-full aspect-video">
@@ -115,7 +119,7 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           </div>
         )}
-         <div className={`p-6 ${recipe.imageUrl ? 'absolute bottom-0 text-white' : ''}`}>
+         <div className={`p-6 ${recipe.imageUrl ? 'absolute bottom-0' : ''}`}>
           <CardTitle className={`text-3xl md:text-4xl font-headline ${recipe.imageUrl ? 'text-white' : 'text-foreground'}`}>
             {recipe.recipeName}
           </CardTitle>
@@ -133,7 +137,7 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3 text-primary">Instructions</h3>
             <div className="prose prose-sm max-w-none text-foreground/90 space-y-4">
-                {parseList(recipe.instructions).map((step, i) => <p key={i}><strong>Step {i+1}:</strong> {step}</p>)}
+                {parseList(recipe.instructions).map((step, i) => <p key={i}><strong className="font-bold">Step {i+1}:</strong> {step}</p>)}
             </div>
           </div>
         </div>
