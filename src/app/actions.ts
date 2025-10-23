@@ -13,6 +13,7 @@ export interface FormState {
   success: boolean;
   message: string;
   recipeId?: string;
+  recipe?: Omit<Recipe, "createdAt" | "id"> & { id?: string };
 }
 
 const imageSchema = z.object({
@@ -43,32 +44,31 @@ export async function generateRecipeAction(
 
   try {
     const foodName = formData.get("foodName") as string;
-    
-    // We get the raw image file from the *client-side* form.
-    // The `identifyFoodAction` already did the initial validation,
-    // but we can't fully trust client-side data.
-    // However, for this step, we mainly need the image data URI.
-    const imageFile = formData.get("image") as File | null;
-    
-    let photoDataUri: string | undefined = undefined;
-    if (imageFile && imageFile.size > 0) {
-       photoDataUri = await toDataURL(imageFile);
-       console.log("generateRecipeAction: Image converted to Data URI for storage.");
-    }
-
+    const photoDataUri = formData.get("photoDataUri") as string | undefined;
 
     if (!foodName) {
-        console.log("generateRecipeAction: No food name provided, generating fallback recipe.");
-        const fallbackRecipe = await generateFallbackRecipe();
-        const recipeData = {
-            recipeName: fallbackRecipe.recipeName,
-            ingredients: fallbackRecipe.ingredients,
-            instructions: fallbackRecipe.instructions,
-        };
-        const recipeId = await addRecipe({ ...recipeData, isFallback: true, nutritionalInfo: { calories: 0, protein: 0, fat: 0, carbs: 0 } });
-        return { success: true, message: "Fallback recipe generated.", recipeId };
+      console.log("generateRecipeAction: No food name provided, generating fallback recipe.");
+      const fallbackRecipe = await generateFallbackRecipe();
+      const recipeData = {
+        recipeName: fallbackRecipe.recipeName,
+        ingredients: fallbackRecipe.ingredients,
+        instructions: fallbackRecipe.instructions,
+      };
+      const nutritionalInfo = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+      const finalRecipe: Omit<Recipe, "id" | "createdAt"> = { 
+        ...recipeData, 
+        isFallback: true, 
+        nutritionalInfo, 
+        imageUrl: photoDataUri,
+      };
+      const recipeId = await addRecipe(finalRecipe);
+      return { 
+        success: true, 
+        message: "Fallback recipe generated.", 
+        recipeId, 
+        recipe: { ...finalRecipe, id: recipeId } 
+      };
     }
-
 
     console.log("generateRecipeAction: Calling AI to generate recipe for food:", foodName);
     const generatedRecipe = await generateRecipeForFood({ foodName });
@@ -102,6 +102,7 @@ export async function generateRecipeAction(
       success: true,
       message: "Recipe generated successfully!",
       recipeId,
+      recipe: { ...finalRecipe, id: recipeId },
     };
 
   } catch (error) {
@@ -155,7 +156,7 @@ export async function identifyFoodAction(formData: FormData): Promise<{ success:
     console.log(`identifyFoodAction: Food identification complete. Is food: ${isFood}, Food name: ${foodName}, Ingredients: ${ingredients}`);
     
     if (isFood && foodName) {
-      return { success: true, message: "Food identified successfully!", foodName: foodName, ingredients: ingredients };
+      return { success: true, message: "Food identified successfully!", foodName, ingredients };
     } else {
       return { success: true, message: "No food was identified in the image." };
     }
