@@ -1,13 +1,18 @@
+
 "use client";
 
 import * as React from "react";
 import Image from "next/image";
 import { UploadCloud, X, TestTubeDiagonal, Soup } from "lucide-react";
-import { testConnectionAction, identifyFoodAction } from "@/app/actions";
+import { generateRecipeAction, testConnectionAction } from "@/app/actions";
+import type { FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
 
 function LoadingSpinner() {
   return (
@@ -15,7 +20,7 @@ function LoadingSpinner() {
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -28,19 +33,46 @@ function LoadingSpinner() {
   );
 }
 
-type ImageUploaderProps = {
-  onIdentify: (result: Awaited<ReturnType<typeof identifyFoodAction>>, preview: string | null) => void;
-  onReset: () => void;
-};
+function SubmitButton() {
+  const { pending } = useFormStatus();
 
-export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
+  return (
+    <Button
+      type="submit"
+      disabled={pending}
+    >
+      {pending ? <LoadingSpinner /> : <Soup className="mr-2 h-4 w-4" />}
+      Generate Recipe
+    </Button>
+  );
+}
+
+export function ImageUploader() {
   const { toast } = useToast();
+  const router = useRouter();
   const [preview, setPreview] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const formRef = React.useRef<HTMLFormElement>(null);
   const [isTesting, setIsTesting] = React.useState(false);
-  const [isIdentifying, setIsIdentifying] = React.useState(false);
+
+  const initialState: FormState = { success: false, message: "" };
+  const [state, formAction] = useActionState(generateRecipeAction, initialState);
+
+  React.useEffect(() => {
+    if (state.success && state.recipeId) {
+      toast({
+        title: "Recipe Generated!",
+        description: "Redirecting you to your new recipe...",
+      });
+      router.push(`/recipe/${state.recipeId}`);
+    } else if (!state.success && state.message) {
+      toast({
+        variant: "destructive",
+        title: "Generation Failed",
+        description: state.message,
+      });
+    }
+  }, [state, router, toast]);
 
   const handleTestConnection = async () => {
     setIsTesting(true);
@@ -48,9 +80,7 @@ export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
       title: 'Testing Connection...',
       description: 'Sending a request to the Gemini API.',
     });
-    console.log("ImageUploader: Testing connection...");
     const result = await testConnectionAction();
-    console.log("ImageUploader: Test connection result:", result);
     if (result.success) {
       toast({
         title: 'Connection Successful!',
@@ -66,69 +96,36 @@ export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
     setIsTesting(false);
   };
 
-  const handleIdentifyFood = async () => {
-    if (!formRef.current) return;
-    setIsIdentifying(true);
-    toast({ title: 'Identifying Food...', description: 'Please wait while we analyze the image.' });
-    console.log("ImageUploader: Identifying food...");
-    
-    const formData = new FormData(formRef.current);
-    const result = await identifyFoodAction(formData);
-    onIdentify(result, preview);
-
-    console.log("ImageUploader: Identify food result:", result);
-    if (result.success) {
-      const description = result.foodName 
-        ? `We see: ${result.foodName}.`
-        : result.message;
-      toast({
-        title: 'Identification Complete',
-        description: description,
-      });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Identification Failed',
-        description: result.message,
-      });
-    }
-    setIsIdentifying(false);
-  };
-
-  // Handle click-based file selection
-  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    onReset(); // Reset identification on new image
-    console.log("ImageUploader: handleImageChange triggered.");
-    const file = event.target.files?.[0];
+  const handleFileChange = (file: File | null) => {
     if (file) {
-      console.log(`ImageUploader: File selected via click: ${file.name}, size: ${file.size}, type: ${file.type}`);
       if (file.size > 5 * 1024 * 1024) {
         toast({
           variant: "destructive",
           title: "File Too Large",
           description: "Please upload an image smaller than 5MB.",
         });
-        console.error("ImageUploader: File size validation failed.");
+        return;
+      }
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+        toast({
+          variant: "destructive",
+          title: "Invalid File Type",
+          description: "Please upload a PNG, JPG, or WEBP image.",
+        });
         return;
       }
       const reader = new FileReader();
       reader.onloadend = () => {
         setPreview(reader.result as string);
-        console.log("ImageUploader: File preview generated.");
       };
       reader.readAsDataURL(file);
-    } else {
-      console.log("ImageUploader: No file selected.");
     }
   };
 
-  const handleAreaClick = (event: React.MouseEvent<HTMLDivElement>) => {
+  const handleAreaClick = () => {
     if (fileInputRef.current && !preview) {
-      console.log("ImageUploader: Upload area clicked.");
-      if (event.target !== fileInputRef.current) {
-        fileInputRef.current.value = ""; 
-        fileInputRef.current.click();
-      }
+      fileInputRef.current.value = "";
+      fileInputRef.current.click();
     }
   };
 
@@ -137,64 +134,20 @@ export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
     if (!isDragging) setIsDragging(true);
   };
 
-  const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(true);
-    console.log("ImageUploader: Drag entered.");
-  };
-
   const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
-    console.log("ImageUploader: Drag left.");
   };
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
-    onReset(); // Reset identification on new image
-    console.log("ImageUploader: File dropped.");
-
-    const file = event.dataTransfer.files?.[0];
-    if (file && fileInputRef.current) {
-      console.log(`ImageUploader: File dropped: ${file.name}, size: ${file.size}, type: ${file.type}`);
-      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-        toast({
-          variant: "destructive",
-          title: "Invalid File Type",
-          description: "Please upload a PNG, JPG, or WEBP image.",
-        });
-        console.error("ImageUploader: Invalid file type.");
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        toast({
-          variant: "destructive",
-          title: "File Too Large",
-          description: "Please upload an image smaller than 5MB.",
-        });
-        console.error("ImageUploader: File too large.");
-        return;
-      }
-
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(file);
-      fileInputRef.current.files = dataTransfer.files;
-      console.log("ImageUploader: File assigned to input for form submission.");
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreview(reader.result as string);
-        console.log("ImageUploader: Dropped file preview generated.");
-      };
-      reader.readAsDataURL(file);
-    }
+    const file = event.dataTransfer.files?.[0] || null;
+    handleFileChange(file);
   };
 
   const handleRemoveImage = () => {
-    console.log("ImageUploader: Removing image.");
     setPreview(null);
-    onReset(); // Reset identification
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -206,84 +159,78 @@ export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
   return (
     <Card className="w-full max-w-2xl shadow-lg animate-fade-in-up animation-delay-400">
       <CardContent className="p-6">
-        <form ref={formRef}>
-          <div className="space-y-4">
-            <div
-              className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors relative aspect-video flex flex-col justify-center items-center ${
-                isDragging ? "border-primary bg-primary/10" : "border-muted hover:border-primary"
-              } ${preview ? '' : 'cursor-pointer'}`}
-              onDragOver={handleDragOver}
-              onDragEnter={handleDragEnter}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={handleAreaClick}
-              role="button"
-              aria-label="Upload image"
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                name="image"
-                id="image"
-                className="hidden"
-                accept="image/png, image/jpeg, image/webp"
-                onChange={handleImageChange}
-              />
-              {preview ? (
-                <>
-                  <Image src={preview} alt="Image preview" fill className="object-contain rounded-lg" />
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="icon"
-                    className="absolute top-2 right-2 z-20 h-8 w-8 rounded-full"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRemoveImage();
-                    }}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </>
-              ) : (
-                <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground z-0 pointer-events-none">
-                  {placeholderImage && (
-                    <Image
-                      src={placeholderImage.imageUrl}
-                      alt={placeholderImage.description}
-                      data-ai-hint={placeholderImage.imageHint}
-                      fill
-                      className="object-cover opacity-20 rounded-lg"
-                    />
-                  )}
-                  <div className="z-10 bg-background/70 p-4 rounded-lg">
-                    <UploadCloud className="w-12 h-12 mb-2" />
-                    <p className="font-semibold text-foreground">Click or drag file to this area to upload</p>
-                    <p className="text-xs">Supports: PNG, JPG, WEBP up to 5MB</p>
-                  </div>
-                </div>
-              )}
-            </div>
+        <form action={formAction} className="space-y-4">
+          <div
+            className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors relative aspect-video flex flex-col justify-center items-center ${
+              isDragging ? "border-primary bg-primary/10" : "border-muted hover:border-primary"
+            } ${preview ? '' : 'cursor-pointer'}`}
+            onDragOver={handleDragOver}
+            onDragEnter={(e) => {e.preventDefault(); setIsDragging(true);}}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={handleAreaClick}
+            role="button"
+            aria-label="Upload image"
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              accept="image/png, image/jpeg, image/webp"
+              onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
+            />
+            {/* Hidden input to pass data URI to server action */}
+            {preview && <input type="hidden" name="photoDataUri" value={preview} />}
 
-            <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
-               <Button
-                type="button"
-                onClick={handleIdentifyFood}
-                disabled={!isImageSelected || isIdentifying}
-              >
-                {isIdentifying ? <LoadingSpinner /> : <Soup className="mr-2 h-4 w-4" />}
-                Identify Food
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleTestConnection}
-                disabled={isTesting}
-              >
-                {isTesting ? <LoadingSpinner /> : <TestTubeDiagonal className="mr-2 h-4 w-4" />}
-                Test Connection
-              </Button>
-            </div>
+            {preview ? (
+              <>
+                <Image src={preview} alt="Image preview" fill className="object-contain rounded-lg" sizes="50vw" priority/>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon"
+                  className="absolute top-2 right-2 z-20 h-8 w-8 rounded-full"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRemoveImage();
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground z-0 pointer-events-none">
+                {placeholderImage && (
+                  <Image
+                    src={placeholderImage.imageUrl}
+                    alt={placeholderImage.description}
+                    data-ai-hint={placeholderImage.imageHint}
+                    fill
+                    sizes="50vw"
+                    priority
+                    className="object-cover opacity-20 rounded-lg"
+                  />
+                )}
+                <div className="z-10 bg-background/70 p-4 rounded-lg">
+                  <UploadCloud className="w-12 h-12 mb-2" />
+                  <p className="font-semibold text-foreground">Click or drag file to this area to upload</p>
+                  <p className="text-xs">Supports: PNG, JPG, WEBP up to 5MB</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
+             {isImageSelected && <SubmitButton />}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleTestConnection}
+              disabled={isTesting}
+            >
+              {isTesting ? <LoadingSpinner /> : <TestTubeDiagonal className="mr-2 h-4 w-4" />}
+              Test Connection
+            </Button>
           </div>
         </form>
       </CardContent>
