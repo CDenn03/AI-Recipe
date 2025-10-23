@@ -8,63 +8,75 @@ import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
 import { addRecipe } from "@/lib/firestore";
 import type { Recipe } from "@/lib/types";
 import { ai } from "@/ai/genkit";
+import { serverTimestamp, FieldValue } from "firebase/firestore";
 
 export interface FormState {
   success: boolean;
   message: string;
   recipeId?: string;
-  recipe?: Omit<Recipe, "createdAt" | "id"> & { id?: string };
+  recipe?: Recipe;
 }
 
-const imageSchema = z.object({
-  image: z
-    .instanceof(File)
-    .refine((file) => file.size > 0, "Image is required.")
-    .refine(
-      (file) => file.size < 5 * 1024 * 1024, // 5MB
-      "Image size must be less than 5MB."
-    )
-    .refine(
-      (file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type),
-      "Only .jpg, .png, and .webp formats are supported."
-    )
-});
+const dataUriSchema = z.string().refine(
+  (val) => val.startsWith('data:image/'),
+  { message: "Invalid image data URI" }
+);
 
 const toDataURL = async (file: File): Promise<string> => {
+  console.log(`toDataURL: Converting file ${file.name} (size: ${file.size}, type: ${file.type}) to Data URI.`);
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
-  return `data:${file.type};base64,${buffer.toString("base64")}`;
+  const dataUri = `data:${file.type};base64,${buffer.toString("base64")}`;
+  console.log("toDataURL: Data URI generated successfully.");
+  return dataUri;
 };
 
 export async function generateRecipeAction(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  console.log("generateRecipeAction: Started.");
+  console.log("generateRecipeAction: Started with formData:", Object.fromEntries(formData));
 
   try {
     const foodName = formData.get("foodName") as string;
     const photoDataUri = formData.get("photoDataUri") as string | undefined;
 
+    console.log("generateRecipeAction: Food name from formData:", foodName);
+    
+    if (photoDataUri) {
+      const validatedDataUri = dataUriSchema.safeParse(photoDataUri);
+      if (!validatedDataUri.success) {
+        const errorMessage = "Invalid image data provided.";
+        console.error("generateRecipeAction: Image validation failed:", errorMessage, validatedDataUri.error);
+        return { success: false, message: errorMessage };
+      }
+    }
+    
+    const createdAt: FieldValue = serverTimestamp();
+
     if (!foodName) {
       console.log("generateRecipeAction: No food name provided, generating fallback recipe.");
       const fallbackRecipe = await generateFallbackRecipe();
+      console.log("generateRecipeAction: Fallback recipe generated:", fallbackRecipe);
       const recipeData = {
         recipeName: fallbackRecipe.recipeName,
         ingredients: fallbackRecipe.ingredients,
         instructions: fallbackRecipe.instructions,
       };
       const nutritionalInfo = { calories: 0, protein: 0, fat: 0, carbs: 0 };
-      const finalRecipe: Omit<Recipe, "id" | "createdAt"> = { 
+      const finalRecipe: Omit<Recipe, "id"> = { 
         ...recipeData, 
         isFallback: true, 
         nutritionalInfo, 
+        createdAt,
         imageUrl: photoDataUri,
       };
-      const recipeId = await addRecipe(finalRecipe);
+      console.log("generateRecipeAction: Fallback recipe data prepared:", finalRecipe);
+
+      const recipeId = `fallback-${Date.now()}`;
       return { 
         success: true, 
-        message: "Fallback recipe generated.", 
+        message: "Fallback recipe generated (not saved).", 
         recipeId, 
         recipe: { ...finalRecipe, id: recipeId } 
       };
@@ -72,12 +84,14 @@ export async function generateRecipeAction(
 
     console.log("generateRecipeAction: Calling AI to generate recipe for food:", foodName);
     const generatedRecipe = await generateRecipeForFood({ foodName });
+    console.log(`generateRecipeAction: Recipe generated:`, generatedRecipe);
+    
     const recipeData = {
       recipeName: generatedRecipe.recipeName,
       ingredients: generatedRecipe.ingredientsList,
       instructions: generatedRecipe.cookingInstructions,
     };
-    console.log(`generateRecipeAction: Recipe generated: "${generatedRecipe.recipeName}"`);
+    console.log("generateRecipeAction: Recipe data prepared:", recipeData);
     
     const nutritionalInfo = {
       calories: Math.floor(Math.random() * 600) + 200,
@@ -85,29 +99,34 @@ export async function generateRecipeAction(
       fat: Math.floor(Math.random() * 40) + 10,
       carbs: Math.floor(Math.random() * 80) + 20,
     };
-    console.log("generateRecipeAction: Generated mock nutritional info.");
+    console.log("generateRecipeAction: Generated mock nutritional info:", nutritionalInfo);
 
-    const finalRecipe: Omit<Recipe, "id" | "createdAt"> = {
+    const finalRecipe: Omit<Recipe, "id"> = {
       ...recipeData,
       isFallback: false,
       nutritionalInfo,
       imageUrl: photoDataUri,
+      createdAt,
     };
+    console.log("generateRecipeAction: Final recipe data prepared:", finalRecipe);
 
-    console.log("generateRecipeAction: Saving recipe to Firestore...");
-    const recipeId = await addRecipe(finalRecipe);
-    console.log(`generateRecipeAction: Recipe saved with ID: ${recipeId}`);
+    console.log("generateRecipeAction: Skipping addRecipe for debugging.");
+    const recipeId = `temp-${Date.now()}`;
 
     return {
       success: true,
-      message: "Recipe generated successfully!",
+      message: "Recipe generated successfully (not saved)!",
       recipeId,
       recipe: { ...finalRecipe, id: recipeId },
     };
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-    console.error("generateRecipeAction: An error occurred during the process.", error);
+    console.error("generateRecipeAction: An error occurred during the process:", {
+      error,
+      stack: error instanceof Error ? error.stack : undefined,
+      formData: Object.fromEntries(formData),
+    });
     return {
       success: false,
       message: `An unexpected error occurred. Please try again. ${errorMessage}`,
@@ -129,7 +148,10 @@ export async function testConnectionAction(): Promise<{ success: boolean; messag
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-    console.error('testConnectionAction: An error occurred.', error);
+    console.error('testConnectionAction: An error occurred:', {
+      error,
+      stack: error instanceof Error ? error.stack : undefined,
+    });
     return {
       success: false,
       message: `Connection test failed: ${errorMessage}`,
@@ -137,33 +159,53 @@ export async function testConnectionAction(): Promise<{ success: boolean; messag
   }
 }
 
-export async function identifyFoodAction(formData: FormData): Promise<{ success: boolean; message: string; foodName?: string; ingredients?: string; }> {
-  console.log('identifyFoodAction: Started.');
+const imageFileSchema = z.object({
+  image: z
+    .instanceof(File)
+    .refine((file) => file.size > 0, "Image is required.")
+    .refine(
+      (file) => file.size < 5 * 1024 * 1024, // 5MB
+      "Image size must be less than 5MB."
+    )
+    .refine(
+      (file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type),
+      "Only .jpg, .png, and .webp formats are supported."
+    )
+});
+
+export async function identifyFoodAction(formData: FormData): Promise<{ success: boolean; message: string; foodName?: string; ingredients?: string; photoDataUri?: string; }> {
+  console.log('identifyFoodAction: Started with formData:', Object.fromEntries(formData));
   try {
-    const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
+    const validatedFields = imageFileSchema.safeParse({ image: formData.get("image") });
 
     if (!validatedFields.success) {
       const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
-      console.error("identifyFoodAction: Image validation failed.", errorMessage);
+      console.error("identifyFoodAction: Image validation failed:", errorMessage, validatedFields.error);
       return { success: false, message: errorMessage };
     }
 
     const { image: imageFile } = validatedFields.data;
+    console.log(`identifyFoodAction: Validated image file: ${imageFile.name}, size: ${imageFile.size}, type: ${imageFile.type}`);
     const photoDataUri = await toDataURL(imageFile);
+    console.log("identifyFoodAction: Image converted to Data URI:", photoDataUri.slice(0, 50) + "...");
 
     console.log("identifyFoodAction: Calling AI to identify food...");
     const { isFood, foodName, ingredients } = await identifyFoodFromImage({ photoDataUri });
     console.log(`identifyFoodAction: Food identification complete. Is food: ${isFood}, Food name: ${foodName}, Ingredients: ${ingredients}`);
     
     if (isFood && foodName) {
-      return { success: true, message: "Food identified successfully!", foodName, ingredients };
+      return { success: true, message: "Food identified successfully!", foodName, ingredients, photoDataUri };
     } else {
       return { success: true, message: "No food was identified in the image." };
     }
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-    console.error('identifyFoodAction: An error occurred.', error);
+    console.error('identifyFoodAction: An error occurred:', {
+      error,
+      stack: error instanceof Error ? error.stack : undefined,
+      formData: Object.fromEntries(formData),
+    });
     return { success: false, message: `Identification failed: ${errorMessage}` };
   }
 }

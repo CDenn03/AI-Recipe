@@ -1,15 +1,11 @@
-
 "use client";
 
 import * as React from "react";
-import { useActionState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { generateRecipeAction } from "@/app/actions";
-import type { FormState, identifyFoodAction } from "@/app/actions";
+import type { identifyFoodAction } from "@/app/actions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { AlertCircle, Soup } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useFormStatus } from "react-dom";
+import { AlertCircle } from "lucide-react";
 
 type IdentificationResult = Awaited<ReturnType<typeof identifyFoodAction>>;
 
@@ -24,7 +20,7 @@ function LoadingSpinner() {
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24 24"
+      viewBox="0 0 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -37,26 +33,47 @@ function LoadingSpinner() {
   );
 }
 
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending} className="w-full sm:w-auto">
-      {pending ? <LoadingSpinner /> : <Soup className="mr-2 h-4 w-4" />}
-      {pending ? "Generating..." : "Generate Recipe"}
-    </Button>
-  );
+function dataUriToFile(dataUri: string): File {
+  const byteString = atob(dataUri.split(",")[1]);
+  const mimeString = dataUri.split(",")[0].split(":")[1].split(";")[0];
+  const ab = new ArrayBuffer(byteString.length);
+  const ia = new Uint8Array(ab);
+  for (let i = 0; i < byteString.length; i++) {
+    ia[i] = byteString.charCodeAt(i);
+  }
+  const blob = new Blob([ab], { type: mimeString });
+  return new File([blob], "uploaded_image", { type: mimeString });
 }
 
 export function IdentificationResultCard({ result, imagePreview }: IdentificationResultCardProps) {
-  const router = useRouter();
-  const initialState: FormState = { success: false, message: "" };
-  const [state, formAction] = useActionState(generateRecipeAction, initialState);
+  const [recipeState, setRecipeState] = useState<{
+    loading: boolean;
+    error?: string;
+    data?: any;
+  }>({ loading: false });
 
-  React.useEffect(() => {
-    if (state.success && state.recipeId) {
-      router.push(`/recipe/${state.recipeId}`);
+  useEffect(() => {
+    if (result.success && result.foodName) {
+      setRecipeState({ loading: true });
+      const formData = new FormData();
+      formData.append("foodName", result.foodName);
+      if (imagePreview) {
+        const file = dataUriToFile(imagePreview);
+        formData.append("image", file);
+      }
+      generateRecipeAction({} as any, formData)
+        .then((res) => {
+          if (res.success) {
+            setRecipeState({ loading: false, data: res.recipe });
+          } else {
+            setRecipeState({ loading: false, error: res.message });
+          }
+        })
+        .catch((error) => {
+          setRecipeState({ loading: false, error: error.message });
+        });
     }
-  }, [state, router]);
+  }, [result, imagePreview]);
 
   if (!result.success || !result.foodName) {
     return (
@@ -99,21 +116,43 @@ export function IdentificationResultCard({ result, imagePreview }: Identificatio
           </div>
         </div>
 
-        <div className="border-t pt-6">
-          <h4 className="font-semibold mb-2">Ready to cook?</h4>
-          <p className="text-sm text-muted-foreground mb-4">
-            Click the button below to generate a full recipe.
-          </p>
-          <form action={formAction} className="flex flex-col items-center gap-4">
-            <input type="hidden" name="foodName" value={result.foodName} />
-            {imagePreview && (
-              <input type="hidden" name="photoDataUri" value={imagePreview} />
-            )}
-            <SubmitButton />
-            {!state.success && state.message && (
-              <p className="text-sm text-destructive">{state.message}</p>
-            )}
-          </form>
+        <div>
+          <h4 className="font-semibold mb-2">Generated Recipe:</h4>
+          {recipeState.loading && (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <LoadingSpinner />
+              Generating recipe...
+            </div>
+          )}
+          {recipeState.error && (
+            <p className="text-destructive">{recipeState.error}</p>
+          )}
+          {recipeState.data && (
+            <div className="space-y-4">
+              <h5 className="font-medium text-lg">{recipeState.data.recipeName}</h5>
+              <div>
+                <h6 className="font-semibold mb-1">Ingredients:</h6>
+                <ul className="list-disc pl-5 space-y-1">
+                  {recipeState.data.ingredients.map((ingredient: string, index: number) => (
+                    <li key={index}>{ingredient}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h6 className="font-semibold mb-1">Instructions:</h6>
+                <p className="whitespace-pre-wrap">{recipeState.data.instructions}</p>
+              </div>
+              <div>
+                <h6 className="font-semibold mb-1">Nutritional Info (per serving):</h6>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>Calories: {recipeState.data.nutritionalInfo.calories}</li>
+                  <li>Protein: {recipeState.data.nutritionalInfo.protein}g</li>
+                  <li>Fat: {recipeState.data.nutritionalInfo.fat}g</li>
+                  <li>Carbs: {recipeState.data.nutritionalInfo.carbs}g</li>
+                </ul>
+              </div>
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -16,7 +15,7 @@ function LoadingSpinner() {
       xmlns="http://www.w3.org/2000/svg"
       width="24"
       height="24"
-      viewBox="0 0 24 24"
+      viewBox="0 0 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -29,10 +28,8 @@ function LoadingSpinner() {
   );
 }
 
-type IdentificationResult = Awaited<ReturnType<typeof identifyFoodAction>>;
-
 type ImageUploaderProps = {
-  onIdentify: (result: IdentificationResult, preview: string | null) => void;
+  onIdentify: (result: Awaited<ReturnType<typeof identifyFoodAction>>, preview: string | null) => void;
   onReset: () => void;
 };
 
@@ -77,8 +74,6 @@ export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
     
     const formData = new FormData(formRef.current);
     const result = await identifyFoodAction(formData);
-    
-    // Pass both result and preview to the parent
     onIdentify(result, preview);
 
     console.log("ImageUploader: Identify food result:", result);
@@ -99,54 +94,32 @@ export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
     }
     setIsIdentifying(false);
   };
-  
-  const toDataURL = (file: File, callback: (result: string) => void) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      callback(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-  };
 
-  const handleFile = (file: File | undefined) => {
-    if (!file) return;
-
-    onReset();
-    console.log(`ImageUploader: File selected: ${file.name}, size: ${file.size}, type: ${file.type}`);
-    if (file.size > 5 * 1024 * 1024) {
-      toast({
-        variant: "destructive",
-        title: "File Too Large",
-        description: "Please upload an image smaller than 5MB.",
-      });
-      console.error("ImageUploader: File size validation failed.");
-      return;
-    }
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      toast({
-        variant: "destructive",
-        title: "Invalid File Type",
-        description: "Please upload a PNG, JPG, or WEBP image.",
-      });
-      console.error("ImageUploader: Invalid file type.");
-      return;
-    }
-
-    if (fileInputRef.current) {
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(file);
-        fileInputRef.current.files = dataTransfer.files;
-    }
-
-    toDataURL(file, (dataUrl) => {
-      setPreview(dataUrl);
-      console.log("ImageUploader: File preview generated.");
-    });
-  };
-
+  // Handle click-based file selection
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    onReset(); // Reset identification on new image
     console.log("ImageUploader: handleImageChange triggered.");
-    handleFile(event.target.files?.[0]);
+    const file = event.target.files?.[0];
+    if (file) {
+      console.log(`ImageUploader: File selected via click: ${file.name}, size: ${file.size}, type: ${file.type}`);
+      if (file.size > 5 * 1024 * 1024) {
+        toast({
+          variant: "destructive",
+          title: "File Too Large",
+          description: "Please upload an image smaller than 5MB.",
+        });
+        console.error("ImageUploader: File size validation failed.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPreview(reader.result as string);
+        console.log("ImageUploader: File preview generated.");
+      };
+      reader.readAsDataURL(file);
+    } else {
+      console.log("ImageUploader: No file selected.");
+    }
   };
 
   const handleAreaClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -179,14 +152,49 @@ export function ImageUploader({ onIdentify, onReset }: ImageUploaderProps) {
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
+    onReset(); // Reset identification on new image
     console.log("ImageUploader: File dropped.");
-    handleFile(event.dataTransfer.files?.[0]);
+
+    const file = event.dataTransfer.files?.[0];
+    if (file && fileInputRef.current) {
+      console.log(`ImageUploader: File dropped: ${file.name}, size: ${file.size}, type: ${file.type}`);
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+        toast({
+          variant: "destructive",
+          title: "Invalid File Type",
+          description: "Please upload a PNG, JPG, or WEBP image.",
+        });
+        console.error("ImageUploader: Invalid file type.");
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        toast({
+          variant: "destructive",
+          title: "File Too Large",
+          description: "Please upload an image smaller than 5MB.",
+        });
+        console.error("ImageUploader: File too large.");
+        return;
+      }
+
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(file);
+      fileInputRef.current.files = dataTransfer.files;
+      console.log("ImageUploader: File assigned to input for form submission.");
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPreview(reader.result as string);
+        console.log("ImageUploader: Dropped file preview generated.");
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleRemoveImage = () => {
     console.log("ImageUploader: Removing image.");
     setPreview(null);
-    onReset();
+    onReset(); // Reset identification
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
