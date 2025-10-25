@@ -2,25 +2,8 @@
 "use server";
 
 import { z } from "zod";
-import { identifyFoodFromImage } from "@/ai/flows/identify-food-from-image";
-import { generateRecipeForFood } from "@/ai/flows/generate-recipe-for-food";
-import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
-import { addRecipe } from "@/lib/firestore";
-import type { Recipe } from "@/lib/types";
-
-export type IdentifyFoodFromImageOutput = {
-    isFood: boolean;
-    foodName: string;
-    ingredients: string;
-};
-
-export interface IdentifyFormState {
-  success: boolean;
-  message: string;
-  result?: IdentifyFoodFromImageOutput & { message?: string };
-  image?: string;
-  recipe?: Omit<Recipe, "id" | "createdAt">;
-}
+import { generateRecipeFromImage } from "@/ai/flows/generate-recipe-from-image";
+import type { IdentifyFormState } from "@/lib/types";
 
 const imageSchema = z.object({
   image: z
@@ -59,74 +42,18 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
     const { image: imageFile } = validatedFields.data;
     const photoDataUri = await toDataURL(imageFile);
 
-    const identificationResult = await identifyFoodFromImage({ photoDataUri });
-    
-    let finalRecipe: Omit<Recipe, "id" | "createdAt"> | undefined = undefined;
+    const recipeResult = await generateRecipeFromImage({ photoDataUri });
 
-    if (identificationResult.isFood && identificationResult.foodName) {
-      // Food identified, now generate the recipe in the same action.
-      console.log(`Food identified: ${identificationResult.foodName}. Generating recipe...`);
-      const generatedRecipe = await generateRecipeForFood({ foodName: identificationResult.foodName });
-      
-      const recipeData = {
-        recipeName: generatedRecipe.recipeName,
-        ingredients: generatedRecipe.ingredientsList,
-        instructions: generatedRecipe.cookingInstructions,
-      };
-      
-      const nutritionalInfo = {
-        calories: Math.floor(Math.random() * 600) + 200,
-        protein: Math.floor(Math.random() * 50) + 10,
-        fat: Math.floor(Math.random() * 40) + 10,
-        carbs: Math.floor(Math.random() * 80) + 20,
-      };
+    const message = recipeResult.isFallback
+      ? "No food was identified, but here's a fallback recipe."
+      : "Recipe generated successfully!";
 
-      finalRecipe = {
-        ...recipeData,
-        isFallback: false,
-        nutritionalInfo,
-        imageUrl: photoDataUri,
-      };
-
-      // Don't save to database for now
-      console.log("Generated Recipe (not saved):", finalRecipe);
-
-      return { 
-        success: true, 
-        message: "Recipe generated successfully!", 
-        result: identificationResult, 
-        image: photoDataUri,
-        recipe: finalRecipe
-      };
-
-    } else {
-      // No food identified, generate a fallback recipe.
-      console.log("No food identified. Generating fallback recipe...");
-      const fallbackRecipe = await generateFallbackRecipe();
-      const recipeData = {
-        recipeName: fallbackRecipe.recipeName,
-        ingredients: fallbackRecipe.ingredients,
-        instructions: fallbackRecipe.instructions,
-      };
-      const nutritionalInfo = { calories: 0, protein: 0, fat: 0, carbs: 0 };
-      finalRecipe = { 
-        ...recipeData, 
-        isFallback: true, 
-        nutritionalInfo,
-        imageUrl: photoDataUri,
-      };
-
-      // Don't save to database for now
-      console.log("Generated Fallback Recipe (not saved):", finalRecipe);
-      
-      return { 
-        success: true, 
-        message: "No food was identified, but here's a fallback recipe.", 
-        result: { ...identificationResult, message: "No food was identified in the image."}, 
-        image: photoDataUri,
-        recipe: finalRecipe
-      };
-    }
+    return {
+      success: true,
+      message,
+      recipe: { ...recipeResult, imageUrl: photoDataUri },
+      imageUrl: photoDataUri,
+    };
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";

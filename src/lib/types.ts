@@ -13,12 +13,21 @@ export interface Recipe {
   ingredients: string;
   instructions: string;
   isFallback: boolean;
-  nutritionalInfo: {
-    calories: number;
-    protein: number;
-    fat: number;
-    carbs: number;
-  };
+  nutritionalInfo: NutritionalInfo;
   imageUrl?: string;
   createdAt: string;
+}
+
+export type IdentifyFoodFromImageOutput = {
+    isFood: boolean;
+    foodName: string;
+    ingredients: string;
+};
+
+export interface IdentifyFormState {
+  success: boolean;
+  message: string;
+  result?: IdentifyFoodFromImageOutput & { message?: string };
+  imageUrl?: string;
+  recipe?: Omit<Recipe, "id" | "createdAt">;
 }
