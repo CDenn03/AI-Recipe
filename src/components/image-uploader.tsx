@@ -7,7 +7,7 @@ import { useFormStatus } from "react-dom";
 import Image from "next/image";
 import { UploadCloud, X, Soup, Camera } from "lucide-react";
 import { identifyFoodAction } from "@/app/actions";
-import type { IdentifyFormState } from "@/app/actions";
+import type { IdentifyFormState } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -258,7 +258,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
                       className="object-cover opacity-20 rounded-lg"
                     />
                   )}
-                  <div className="z-10 bg-background/70 p-4 rounded-lg text-center">
+                  <div className="z-10 bg-background/70 p-4 rounded-lg text-center pointer-events-auto">
                     <div className="flex justify-center items-center gap-4">
                        <div className="text-center">
                         <UploadCloud className="w-12 h-12 mb-2 mx-auto" />
@@ -266,20 +266,22 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
                         <p className="text-xs">Supports: PNG, JPG, WEBP up to 5MB</p>
                        </div>
                        <div className="text-sm font-semibold text-muted-foreground">OR</div>
-                       <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
-                         <DialogTrigger asChild>
-                           <Button type="button" variant="outline" className="h-auto flex-col p-4">
-                             <Camera className="w-12 h-12 mb-2" />
-                             <span className="font-semibold text-foreground">Take Photo</span>
-                           </Button>
-                         </DialogTrigger>
-                         <DialogContent className="max-w-md">
-                           <DialogHeader>
-                             <DialogTitle>Take a Photo</DialogTitle>
-                           </DialogHeader>
-                           <CameraCapture onCapture={handleCapture} onClose={() => setIsCameraDialogOpen(false)} />
-                         </DialogContent>
-                       </Dialog>
+                       <div onClick={(e) => e.stopPropagation()}>
+                        <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
+                          <DialogTrigger asChild>
+                            <Button type="button" variant="outline" className="h-auto flex-col p-4">
+                              <Camera className="w-12 h-12 mb-2" />
+                              <span className="font-semibold text-foreground">Take Photo</span>
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent className="max-w-md">
+                            <DialogHeader>
+                              <DialogTitle>Take a Photo</DialogTitle>
+                            </DialogHeader>
+                            <CameraCapture onCapture={handleCapture} onClose={() => setIsCameraDialogOpen(false)} />
+                          </DialogContent>
+                        </Dialog>
+                       </div>
                     </div>
                   </div>
                 </div>
