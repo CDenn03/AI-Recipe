@@ -115,7 +115,7 @@ export function RecipeDisplay({ recipe }: RecipeDisplayProps) {
           </div>
         )}
          <div className={`p-6 ${recipe.imageUrl ? 'absolute bottom-0 w-full' : ''}`}>
-          <CardTitle className={`text-3xl md:text-4xl font-headline ${recipe.imageUrl ? 'text-white' : 'text-foreground'}`}>
+          <CardTitle className={`text-3xl md:text-4xl font-headline ${recipe.imageUrl ? 'text-white [text-shadow:0_2px_4px_rgba(0,0,0,0.5)]' : 'text-foreground'}`}>
             {recipe.recipeName}
           </CardTitle>
         </div>
