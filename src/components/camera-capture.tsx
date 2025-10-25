@@ -18,8 +18,18 @@ export function CameraCapture({ onCapture, onClose }: CameraCaptureProps) {
   const [hasCameraPermission, setHasCameraPermission] = React.useState<boolean | null>(null);
   const [stream, setStream] = React.useState<MediaStream | null>(null);
 
+  const stopStream = React.useCallback(() => {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+  }, [stream]);
+
   React.useEffect(() => {
     const getCameraPermission = async () => {
+      // If we already have a stream, don't ask for another one
+      if (stream) return;
+
       try {
         const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         setHasCameraPermission(true);
@@ -41,14 +51,11 @@ export function CameraCapture({ onCapture, onClose }: CameraCaptureProps) {
 
     getCameraPermission();
 
+    // Cleanup function runs when component unmounts
     return () => {
-      // Cleanup: stop the stream when the component unmounts
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
+      stopStream();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [stream, stopStream, toast]);
 
   const handleCapture = () => {
     if (videoRef.current) {
@@ -60,6 +67,7 @@ export function CameraCapture({ onCapture, onClose }: CameraCaptureProps) {
         context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL("image/webp");
         onCapture(dataUrl);
+        stopStream(); // Stop the stream immediately after capture
         onClose();
       } else {
         toast({
