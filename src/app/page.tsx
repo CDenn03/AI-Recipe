@@ -25,8 +25,11 @@ export default function Home() {
         <h1 className="text-4xl md:text-6xl font-headline font-bold mb-4 text-foreground animate-fade-in-up">
           Let's get you cooking!
         </h1>
+        <p className="text-lg md:text-xl text-muted-foreground max-w-2xl animate-fade-in-up animation-delay-200">
+          Got a delicious meal and you don't know how to cook it?
+        </p>
         <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mb-8 animate-fade-in-up animation-delay-200">
-          Got some ingredients? Don't know what to cook? Let our AI chef whip up a delicious recipe for you.
+        Let our AI chef whip up a delicious recipe for you.
         </p>
         <div className="w-full max-w-4xl">
           {!recipe && (

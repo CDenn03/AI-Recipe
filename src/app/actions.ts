@@ -8,14 +8,6 @@ import { generateFallbackRecipe } from "@/ai/flows/generate-fallback-recipe";
 import { addRecipe } from "@/lib/firestore";
 import type { Recipe } from "@/lib/types";
 
-// This state is now unused but kept for potential future use with a separate generation step.
-export interface FormState {
-  success: boolean;
-  message: string;
-  recipeId?: string;
-  recipe?: Omit<Recipe, "id" | "createdAt">;
-}
-
 export type IdentifyFoodFromImageOutput = {
     isFood: boolean;
     foodName: string;
@@ -52,83 +44,6 @@ const toDataURL = async (file: File): Promise<string> => {
   console.log("toDataURL: Data URI generated successfully.");
   return dataUri;
 };
-
-// This function is no longer called directly from the UI but is kept for potential future use.
-export async function generateRecipeAction(
-  prevState: FormState,
-  formData: FormData
-): Promise<FormState> {
-  console.log("generateRecipeAction: Started with formData:", Object.fromEntries(formData));
-
-  try {
-    const foodName = formData.get("foodName") as string;
-    const ingredients = formData.get("ingredients") as string;
-    const photoDataUri = formData.get("image") as string | undefined;
-
-    let finalRecipe: Omit<Recipe, "id" | "createdAt">;
-
-    if (!foodName) {
-       const fallbackRecipe = await generateFallbackRecipe();
-      const recipeData = {
-        recipeName: fallbackRecipe.recipeName,
-        ingredients: fallbackRecipe.ingredients,
-        instructions: fallbackRecipe.instructions,
-      };
-      const nutritionalInfo = { calories: 0, protein: 0, fat: 0, carbs: 0 };
-      finalRecipe = { 
-        ...recipeData, 
-        isFallback: true, 
-        nutritionalInfo,
-        imageUrl: photoDataUri,
-      };
-    } else {
-      const generatedRecipe = await generateRecipeForFood({ foodName });
-      
-      const recipeData = {
-        recipeName: generatedRecipe.recipeName,
-        ingredients: generatedRecipe.ingredientsList,
-        instructions: generatedRecipe.cookingInstructions,
-      };
-      
-      const nutritionalInfo = {
-        calories: Math.floor(Math.random() * 600) + 200,
-        protein: Math.floor(Math.random() * 50) + 10,
-        fat: Math.floor(Math.random() * 40) + 10,
-        carbs: Math.floor(Math.random() * 80) + 20,
-      };
-
-      finalRecipe = {
-        ...recipeData,
-        isFallback: false,
-        nutritionalInfo,
-        imageUrl: photoDataUri,
-      };
-    }
-    
-    // Temporarily skip saving to the database
-    const tempId = `temp-${Date.now()}`;
-    console.log(`generateRecipeAction: Recipe for ${foodName} would be saved with id: ${tempId}`);
-    
-    return {
-      success: true,
-      message: "Recipe generated successfully (not saved)!",
-      recipeId: tempId,
-      recipe: finalRecipe,
-    };
-
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-    console.error("generateRecipeAction: An error occurred during the process:", {
-      error,
-      stack: error instanceof Error ? error.stack : undefined,
-      formData: Object.fromEntries(formData),
-    });
-    return {
-      success: false,
-      message: `An unexpected error occurred. Please try again. ${errorMessage}`,
-    };
-  }
-}
 
 export async function identifyFoodAction(prevState: IdentifyFormState | null, formData: FormData): Promise<IdentifyFormState> {
   console.log('identifyFoodAction: Started with formData:', Object.fromEntries(formData));
