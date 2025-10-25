@@ -8,9 +8,6 @@ import {
   Beef,
   Droplets,
   Wheat,
-  Share2,
-  Download,
-  Check,
 } from "lucide-react";
 import type { Recipe } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,24 +21,6 @@ type RecipeResultDisplayProps = {
 
 export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
   const recipeRef = React.useRef<HTMLDivElement>(null);
-  
-  const parseIngredients = (text: string) => {
-    if (!text) return [];
-    // Split by newline, semicolon, or comma for flexibility
-    return text.split(/[\n;,]/).map(item => item.trim().replace(/^- /g, '')).filter(Boolean);
-  }
-
-  const parseInstructions = (text: string) => {
-    if (!text) return [];
-    // Check if the text already contains "Step X:"
-    if (/Step \d+:|\n\d+\. /.test(text)) {
-      // Split by "Step X:" or by newline followed by a number
-      return text.split(/Step \d+:|\n\d+\. /).map(item => item.trim()).filter(Boolean);
-    }
-    // Otherwise, split by full stop followed by a space, assuming sentences are steps.
-    return text.replace(/^Step \d+:\s*/, '').split(/(?<=\.)\s+/).map(item => item.trim()).filter(Boolean);
-  }
-
 
   return (
     <div className="animate-fade-in-up">
@@ -77,22 +56,22 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
         <div className="md:col-span-2 space-y-6">
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3 text-primary">Ingredients</h3>
-            <ul className="list-disc list-inside space-y-1 text-foreground/90">
-                {parseIngredients(recipe.ingredients).map((ingredient, i) => <li key={i}>{ingredient}</li>)}
+            <ul className="list-decimal list-inside space-y-1 text-foreground/90">
+                {recipe.ingredients.map((ingredient, i) => <li key={i}>{ingredient}</li>)}
             </ul>
           </div>
           <Separator />
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3 text-primary">Instructions</h3>
-            <div className="prose prose-sm max-w-none text-foreground/90 space-y-4">
-                {parseInstructions(recipe.instructions).map((step, i) => <p key={i}><strong className="font-bold">Step {i+1}:</strong> {step}</p>)}
-            </div>
+            <ol className="list-decimal list-inside prose prose-sm max-w-none text-foreground/90 space-y-4">
+                {recipe.instructions.map((step, i) => <li key={i} className="pl-2">{step}</li>)}
+            </ol>
           </div>
         </div>
         <aside className="space-y-6 md:border-l md:pl-8">
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3">Nutritional Info</h3>
-            <p className="text-xs text-muted-foreground mb-4">Estimated values per serving.</p>
+            <p className="text-xs text-muted-foreground mb-4">Per ~{recipe.nutritionalInfo.servingSizeGrams}g serving.</p>
             <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <Flame className="w-5 h-5 text-secondary" />

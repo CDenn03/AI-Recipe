@@ -14,18 +14,23 @@ const GenerateRecipeFromImageInputSchema = z.object({
 
 export type GenerateRecipeFromImageInput = z.infer<typeof GenerateRecipeFromImageInputSchema>;
 
+const NutritionalInfoSchema = z.object({
+    servingSizeGrams: z.number().describe('The estimated serving size in grams for the nutritional information provided.'),
+    calories: z.number().describe('Estimated calories per serving.'),
+    protein: z.number().describe('Estimated grams of protein per serving.'),
+    fat: z.number().describe('Estimated grams of fat per serving.'),
+    carbs: z.number().describe('Estimated grams of carbohydrates per serving.'),
+}).describe('Estimated nutritional information per serving.');
 
-const GenerateRecipeFromImageOutputSchema = z.object({
+const RecipeSchema = z.object({
     recipeName: z.string().describe("The name of the generated recipe."),
-    ingredients: z.string().describe("A list of ingredients with amounts needed for the recipe."),
-    instructions: z.string().describe("Step-by-step cooking instructions for the recipe."),
+    ingredients: z.array(z.string()).describe("A list of ingredients with amounts, where each ingredient is a string in the array."),
+    instructions: z.array(z.string()).describe("Step-by-step cooking instructions, where each step is a string in the array."),
+    nutritionalInfo: NutritionalInfoSchema,
+});
+
+const GenerateRecipeFromImageOutputSchema = RecipeSchema.extend({
     isFallback: z.boolean().describe("Whether the recipe is a fallback because no food was identified."),
-    nutritionalInfo: z.object({
-        calories: z.number().describe('Estimated calories per serving.'),
-        protein: z.number().describe('Estimated grams of protein per serving.'),
-        fat: z.number().describe('Estimated grams of fat per serving.'),
-        carbs: z.number().describe('Estimated grams of carbohydrates per serving.'),
-    }).describe('Estimated nutritional information per serving.'),
 });
 
 export type GenerateRecipeFromImageOutput = z.infer<typeof GenerateRecipeFromImageOutputSchema>;
@@ -43,34 +48,35 @@ const identifyFoodPrompt = ai.definePrompt({
 Image: {{media url=photoDataUri}}`
 });
 
-const RecipeSchema = z.object({
-    recipeName: z.string().describe("The name of the generated recipe."),
-    ingredients: z.string().describe("A list of ingredients with amounts needed for the recipe."),
-    instructions: z.string().describe("Step-by-step cooking instructions for the recipe."),
-    nutritionalInfo: z.object({
-        calories: z.number().describe('Estimated calories per serving.'),
-        protein: z.number().describe('Estimated grams of protein per serving.'),
-        fat: z.number().describe('Estimated grams of fat per serving.'),
-        carbs: z.number().describe('Estimated grams of carbohydrates per serving.'),
-    }).describe('Estimated nutritional information per serving.'),
-});
-
-
 const generateRecipePrompt = ai.definePrompt({
     name: "generateRecipeForIdentifiedFoodPrompt",
     model: 'gemini-pro',
     input: { schema: z.object({ foodName: z.string() }) },
     output: { schema: RecipeSchema },
-    prompt: `You are a professional chef. Based on the following food name, generate a recipe with a name, a list of ingredients with amounts, step-by-step cooking instructions, and estimated nutritional information (calories, protein, fat, carbs). The generated recipe name should be the same as or very similar to the food name provided.
+    prompt: `You are a professional chef. Based on the following food name, generate a complete recipe.
 
-Food Name: {{foodName}}`
+    Follow these instructions precisely:
+    1.  The recipe name must be the same as or very similar to the food name provided.
+    2.  Provide a list of ingredients with amounts. Each ingredient must be a separate string in an array.
+    3.  Provide step-by-step cooking instructions. Each step must be a separate string in an array.
+    4.  Provide estimated nutritional information for a single serving, including the serving size in grams.
+
+    Food Name: {{foodName}}`
 });
 
 const generateFallbackRecipePrompt = ai.definePrompt({
     name: "generateFallbackDessertPrompt",
     model: 'gemini-pro',
     output: { schema: RecipeSchema },
-    prompt: `You are a dessert chef. Generate a random dessert recipe, including the recipe name, a list of ingredients, cooking instructions, and estimated nutritional information (calories, protein, fat, carbs). Be creative and make it sound delicious!`
+    prompt: `You are a creative dessert chef. Generate a random but delicious dessert recipe.
+
+    Follow these instructions precisely:
+    1.  Create an appealing name for the dessert.
+    2.  Provide a list of ingredients with amounts. Each ingredient must be a separate string in an array.
+    3.  Provide step-by-step cooking instructions. Each step must be a separate string in an array.
+    4.  Provide estimated nutritional information for a single serving, including the serving size in grams.
+    
+    Be creative and make it sound delicious!`
 });
 
 
