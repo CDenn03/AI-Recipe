@@ -56,15 +56,25 @@ export function RecipeResultDisplay({ recipe }: RecipeResultDisplayProps) {
         <div className="md:col-span-2 space-y-6">
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3 text-primary">Ingredients</h3>
-            <ul className="list-decimal list-inside space-y-1 text-foreground/90">
-                {recipe.ingredients.map((ingredient, i) => <li key={i}>{ingredient}</li>)}
+            <ul className="space-y-1 text-foreground/90">
+              {recipe.ingredients.map((ingredient, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="font-bold">{`${i + 1}.`}</span>
+                  <span>{ingredient}</span>
+                </li>
+              ))}
             </ul>
           </div>
           <Separator />
           <div>
             <h3 className="text-2xl font-headline font-bold mb-3 text-primary">Instructions</h3>
-            <ol className="list-decimal list-inside prose prose-sm max-w-none text-foreground/90 space-y-4">
-                {recipe.instructions.map((step, i) => <li key={i} className="pl-2">{step}</li>)}
+            <ol className="prose prose-sm max-w-none text-foreground/90 space-y-4">
+              {recipe.instructions.map((step, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="font-bold">{`${i + 1}.`}</span>
+                  <span>{step}</span>
+                </li>
+              ))}
             </ol>
           </div>
         </div>
