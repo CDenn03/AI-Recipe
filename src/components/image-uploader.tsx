@@ -5,13 +5,15 @@ import * as React from "react";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Image from "next/image";
-import { UploadCloud, X, Soup } from "lucide-react";
+import { UploadCloud, X, Soup, Camera } from "lucide-react";
 import { identifyFoodAction } from "@/app/actions";
 import type { IdentifyFormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { CameraCapture } from "./camera-capture";
 
 export function LoadingSpinner() {
   return (
@@ -57,27 +59,59 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
-  
+  const [isCameraDialogOpen, setIsCameraDialogOpen] = React.useState(false);
+
   const initialState: IdentifyFormState = { success: false, message: "" };
   const [state, formAction] = useActionState(identifyFoodAction, initialState);
   
+  // Track if a submission has been made to avoid showing initial state toasts
+  const hasSubmitted = React.useRef(false);
+
   React.useEffect(() => {
+    // Only show toasts after the first submission attempt
+    if (!hasSubmitted.current) {
+        return;
+    }
+
     if (state.success && state.recipe) {
       toast({
         title: 'Recipe Generated!',
         description: `We've created a recipe for ${state.recipe.recipeName}.`,
       });
-      onComplete({ ...state, image: preview || undefined });
+      onComplete({ ...state, imageUrl: preview || undefined });
     } else if (!state.success && state.message) {
       toast({
         variant: 'destructive',
         title: 'Generation Failed',
         description: state.message,
       });
-      onComplete(state);
+      // Do not call onComplete for failures, just show toast
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
+
+  const handleFormAction = (formData: FormData) => {
+    hasSubmitted.current = true;
+    formAction(formData);
+  }
+
+  const dataUrlToBlob = async (dataUrl: string) => {
+    const response = await fetch(dataUrl);
+    const blob = await response.blob();
+    return new File([blob], "capture.webp", { type: "image/webp" });
+  }
+
+  const handleCapture = async (dataUrl: string) => {
+    setPreview(dataUrl);
+    onReset();
+    
+    if (fileInputRef.current) {
+        const file = await dataUrlToBlob(dataUrl);
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        fileInputRef.current.files = dataTransfer.files;
+    }
+  };
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     onReset(); 
@@ -163,6 +197,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+    hasSubmitted.current = false;
   };
 
   const placeholderImage = PlaceHolderImages.find((p) => p.id === "uploader-placeholder");
@@ -171,7 +206,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-lg animate-fade-in-up animation-delay-400">
       <CardContent className="p-6">
-        <form ref={formRef} action={formAction}>
+        <form ref={formRef} action={handleFormAction}>
           <div className="space-y-4">
             <div
               className={`relative border-2 border-dashed rounded-lg p-6 text-center transition-colors aspect-video flex flex-col justify-center items-center ${
@@ -223,10 +258,29 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
                       className="object-cover opacity-20 rounded-lg"
                     />
                   )}
-                  <div className="z-10 bg-background/70 p-4 rounded-lg">
-                    <UploadCloud className="w-12 h-12 mb-2" />
-                    <p className="font-semibold text-foreground">Click or drag file to this area to upload</p>
-                    <p className="text-xs">Supports: PNG, JPG, WEBP up to 5MB</p>
+                  <div className="z-10 bg-background/70 p-4 rounded-lg text-center">
+                    <div className="flex justify-center items-center gap-4">
+                       <div className="text-center">
+                        <UploadCloud className="w-12 h-12 mb-2 mx-auto" />
+                        <p className="font-semibold text-foreground">Click or drag file to upload</p>
+                        <p className="text-xs">Supports: PNG, JPG, WEBP up to 5MB</p>
+                       </div>
+                       <div className="text-sm font-semibold text-muted-foreground">OR</div>
+                       <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
+                         <DialogTrigger asChild>
+                           <Button type="button" variant="outline" className="h-auto flex-col p-4">
+                             <Camera className="w-12 h-12 mb-2" />
+                             <span className="font-semibold text-foreground">Take Photo</span>
+                           </Button>
+                         </DialogTrigger>
+                         <DialogContent className="max-w-md">
+                           <DialogHeader>
+                             <DialogTitle>Take a Photo</DialogTitle>
+                           </DialogHeader>
+                           <CameraCapture onCapture={handleCapture} onClose={() => setIsCameraDialogOpen(false)} />
+                         </DialogContent>
+                       </Dialog>
+                    </div>
                   </div>
                 </div>
               )}
