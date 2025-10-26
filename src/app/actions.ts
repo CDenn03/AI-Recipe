@@ -38,9 +38,10 @@ export async function identifyFoodAction(_prevState: IdentifyFormState | null, f
   
   const { image: imageFile } = validatedFields.data;
   
+  let photoDataUri;
   try {
     serverLogs.push(`Converting file ${imageFile.name} to Data URI.`);
-    const photoDataUri = await toDataURL(imageFile);
+    photoDataUri = await toDataURL(imageFile);
     serverLogs.push("Data URI generated. Calling AI flow...");
     
     const { recipe, logs: flowLogs } = await generateRecipeFromImage({ photoDataUri });
@@ -66,6 +67,6 @@ export async function identifyFoodAction(_prevState: IdentifyFormState | null, f
       error,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    return { success: false, message: `Action failed: ${errorMessage}`, logs: serverLogs };
+    return { success: false, message: `Action failed: ${errorMessage}`, logs: serverLogs, imageUrl: photoDataUri };
   }
 }
