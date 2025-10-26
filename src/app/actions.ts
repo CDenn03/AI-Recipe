@@ -45,6 +45,8 @@ export async function identifyFoodAction(_prevState: IdentifyFormState | null, f
     const photoDataUri = await toDataURL(imageFile);
     const recipeResult = await generateRecipeFromImage({ photoDataUri });
 
+    console.log('identifyFoodAction: AI Recipe Result:', recipeResult);
+
     const message = recipeResult.isFallback
       ? "No food was identified, but here's a fallback recipe."
       : "Recipe generated successfully!";
