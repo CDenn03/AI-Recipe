@@ -37,7 +37,6 @@ export type GenerateRecipeFromImageOutput = z.infer<typeof GenerateRecipeFromIma
 
 const identifyFoodPrompt = ai.definePrompt({
     name: "identifyFoodForRecipePrompt",
-    model: 'gemini-pro',
     input: { schema: GenerateRecipeFromImageInputSchema },
     output: { schema: z.object({
         isFood: z.boolean().describe("Whether or not the image contains food."),
@@ -50,7 +49,6 @@ Image: {{media url=photoDataUri}}`
 
 const generateRecipePrompt = ai.definePrompt({
     name: "generateRecipeForIdentifiedFoodPrompt",
-    model: 'gemini-pro',
     input: { schema: z.object({ foodName: z.string() }) },
     output: { schema: RecipeSchema },
     prompt: `You are a professional chef. Based on the following food name, generate a complete recipe.
@@ -66,7 +64,6 @@ const generateRecipePrompt = ai.definePrompt({
 
 const generateFallbackRecipePrompt = ai.definePrompt({
     name: "generateFallbackDessertPrompt",
-    model: 'gemini-pro',
     output: { schema: RecipeSchema },
     prompt: `You are a creative dessert chef. Generate a random but delicious dessert recipe.
 

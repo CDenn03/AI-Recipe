@@ -85,7 +85,6 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
         title: 'Generation Failed',
         description: state.message,
       });
-      // Do not call onComplete for failures, just show toast
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);

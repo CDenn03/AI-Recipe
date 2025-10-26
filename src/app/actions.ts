@@ -30,18 +30,19 @@ const toDataURL = async (file: File): Promise<string> => {
 
 export async function identifyFoodAction(prevState: IdentifyFormState | null, formData: FormData): Promise<IdentifyFormState> {
   console.log('identifyFoodAction: Started with formData:', Object.fromEntries(formData));
+  
+  const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
+
+  if (!validatedFields.success) {
+    const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
+    console.error("identifyFoodAction: Image validation failed:", errorMessage, validatedFields.error);
+    return { success: false, message: errorMessage };
+  }
+  
+  const { image: imageFile } = validatedFields.data;
+  const photoDataUri = await toDataURL(imageFile);
+
   try {
-    const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
-
-    if (!validatedFields.success) {
-      const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
-      console.error("identifyFoodAction: Image validation failed:", errorMessage, validatedFields.error);
-      return { success: false, message: errorMessage };
-    }
-
-    const { image: imageFile } = validatedFields.data;
-    const photoDataUri = await toDataURL(imageFile);
-
     const recipeResult = await generateRecipeFromImage({ photoDataUri });
 
     const message = recipeResult.isFallback
@@ -57,11 +58,10 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
-    console.error('identifyFoodAction: An error occurred:', {
+    console.error('identifyFoodAction: An error occurred during recipe generation:', {
       error,
       stack: error instanceof Error ? error.stack : undefined,
-      formData: Object.fromEntries(formData),
     });
-    return { success: false, message: `Action failed: ${errorMessage}` };
+    return { success: false, message: `Action failed: Failed to generate recipe: ${errorMessage}` };
   }
 }

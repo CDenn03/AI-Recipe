@@ -6,7 +6,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { ImageUploader } from '@/components/image-uploader';
 import { RecipeResultDisplay } from '@/components/recipe-result-display';
-import type { IdentifyFormState } from '@/app/actions';
+import type { IdentifyFormState } from '@/lib/types';
 import type { Recipe } from '@/lib/types';
 
 export default function Home() {
@@ -37,7 +37,7 @@ export default function Home() {
           )}
          
           {resultState && !resultState.success && (
-             <div className="mt-8">
+            <div className="mt-8">
                 <p className="text-destructive">{resultState.message}</p>
             </div>
           )}
