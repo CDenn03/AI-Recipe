@@ -1,11 +1,13 @@
-// src/lib/types.ts
-export interface NutritionalInfo {
+
+import type { FieldValue } from "firebase/firestore";
+
+export type NutritionalInfo = {
+  servingSizeGrams: number;
   calories: number;
   protein: number;
   fat: number;
   carbs: number;
-  servingSizeGrams: number;
-}
+};
 
 export interface Recipe {
   id: string;
@@ -19,9 +21,9 @@ export interface Recipe {
 }
 
 export type IdentifyFoodFromImageOutput = {
-  isFood: boolean;
-  foodName: string;
-  ingredients: string;
+    isFood: boolean;
+    foodName: string;
+    ingredients: string;
 };
 
 export interface IdentifyFormState {
@@ -31,8 +33,4 @@ export interface IdentifyFormState {
   imageUrl?: string;
   recipe?: Omit<Recipe, "id" | "createdAt">;
   logs?: string[];
-}
-
-export interface RecipeProps {
-  recipe: Recipe;
 }
