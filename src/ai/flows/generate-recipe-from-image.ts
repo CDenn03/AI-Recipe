@@ -84,31 +84,49 @@ const generateRecipeFromImageFlow = ai.defineFlow(
         outputSchema: GenerateRecipeFromImageOutputSchema
     },
     async (input) => {
-        const { output: identificationResult } = await identifyFoodPrompt(input);
-        console.log("Gemini Identification Response:", identificationResult);
+        let identificationResult;
+        try {
+            const { output } = await identifyFoodPrompt(input);
+            identificationResult = output;
+            console.log("Gemini Identification Response:", identificationResult);
+        } catch (e) {
+            console.error("Error in identifyFoodPrompt:", e);
+            throw new Error("Failed to identify image from AI.");
+        }
+
 
         if (identificationResult?.isFood && identificationResult?.foodName) {
-            const { output: recipeResult } = await generateRecipePrompt({ foodName: identificationResult.foodName });
-            console.log("Gemini Recipe Response:", recipeResult);
+            try {
+                const { output: recipeResult } = await generateRecipePrompt({ foodName: identificationResult.foodName });
+                console.log("Gemini Recipe Response:", recipeResult);
 
-            if (!recipeResult) {
-                throw new Error("Failed to generate recipe for identified food.");
+                if (!recipeResult) {
+                    throw new Error("AI failed to generate a recipe for the identified food.");
+                }
+                return {
+                    ...recipeResult,
+                    isFallback: false,
+                };
+            } catch (e) {
+                console.error("Error in generateRecipePrompt:", e);
+                throw new Error("Failed to get recipe from AI.");
             }
-            return {
-                ...recipeResult,
-                isFallback: false,
-            };
         } else {
-            const { output: fallbackResult } = await generateFallbackRecipePrompt();
-            console.log("Gemini Fallback Response:", fallbackResult);
+             try {
+                const { output: fallbackResult } = await generateFallbackRecipePrompt();
+                console.log("Gemini Fallback Response:", fallbackResult);
 
-            if (!fallbackResult) {
-                throw new Error("Failed to generate fallback recipe.");
-            }
-            return {
-                ...fallbackResult,
-                isFallback: true,
-            };
+                if (!fallbackResult) {
+                    throw new Error("AI failed to generate a fallback recipe.");
+                }
+                return {
+                    ...fallbackResult,
+                    isFallback: true,
+                };
+             } catch(e) {
+                console.error("Error in generateFallbackRecipePrompt:", e);
+                throw new Error("Failed to get fallback recipe from AI.");
+             }
         }
     }
 );

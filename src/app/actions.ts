@@ -40,9 +40,9 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
   }
   
   const { image: imageFile } = validatedFields.data;
-  const photoDataUri = await toDataURL(imageFile);
-
+  
   try {
+    const photoDataUri = await toDataURL(imageFile);
     const recipeResult = await generateRecipeFromImage({ photoDataUri });
 
     const message = recipeResult.isFallback
@@ -62,6 +62,6 @@ export async function identifyFoodAction(prevState: IdentifyFormState | null, fo
       error,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    return { success: false, message: `Action failed: Failed to generate recipe: ${errorMessage}` };
+    return { success: false, message: `Action failed: ${errorMessage}` };
   }
 }
