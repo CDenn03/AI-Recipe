@@ -73,6 +73,12 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
         return;
     }
 
+    if (state.logs) {
+      console.log("--- Server Action Logs ---");
+      state.logs.forEach(log => console.log(log));
+      console.log("--------------------------");
+    }
+
     if (state.success && state.recipe) {
       toast({
         title: 'Recipe Generated!',

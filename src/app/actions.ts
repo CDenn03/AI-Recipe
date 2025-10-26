@@ -20,50 +20,52 @@ const imageSchema = z.object({
 });
 
 const toDataURL = async (file: File): Promise<string> => {
-  console.log(`toDataURL: Converting file ${file.name} (size: ${file.size}, type: ${file.type}) to Data URI.`);
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
-  const dataUri = `data:${file.type};base64,${buffer.toString("base64")}`;
-  console.log("toDataURL: Data URI generated successfully.");
-  return dataUri;
+  return `data:${file.type};base64,${buffer.toString("base64")}`;
 };
 
 export async function identifyFoodAction(_prevState: IdentifyFormState | null, formData: FormData): Promise<IdentifyFormState> {
-  console.log('identifyFoodAction: Started with formData:', Object.fromEntries(formData));
+  const serverLogs: string[] = ["identifyFoodAction: Started."];
   
   const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
 
   if (!validatedFields.success) {
     const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
-    console.error("identifyFoodAction: Image validation failed:", errorMessage, validatedFields.error);
-    return { success: false, message: errorMessage };
+    serverLogs.push(`Image validation failed: ${errorMessage}`);
+    return { success: false, message: errorMessage, logs: serverLogs };
   }
   
   const { image: imageFile } = validatedFields.data;
   
   try {
+    serverLogs.push(`Converting file ${imageFile.name} to Data URI.`);
     const photoDataUri = await toDataURL(imageFile);
-    const recipeResult = await generateRecipeFromImage({ photoDataUri });
+    serverLogs.push("Data URI generated. Calling AI flow...");
+    
+    const { recipe, logs: flowLogs } = await generateRecipeFromImage({ photoDataUri });
+    serverLogs.push(...flowLogs);
+    serverLogs.push('AI flow completed.');
 
-    console.log('identifyFoodAction: AI Recipe Result:', recipeResult);
-
-    const message = recipeResult.isFallback
+    const message = recipe.isFallback
       ? "No food was identified, but here's a fallback recipe."
       : "Recipe generated successfully!";
 
     return {
       success: true,
       message,
-      recipe: { ...recipeResult, imageUrl: photoDataUri },
+      recipe: { ...recipe, imageUrl: photoDataUri },
       imageUrl: photoDataUri,
+      logs: serverLogs,
     };
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred.";
+    serverLogs.push(`Action failed: ${errorMessage}`);
     console.error('identifyFoodAction: An error occurred during recipe generation:', {
       error,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    return { success: false, message: `Action failed: ${errorMessage}` };
+    return { success: false, message: `Action failed: ${errorMessage}`, logs: serverLogs };
   }
 }

@@ -30,6 +30,7 @@ export interface IdentifyFormState {
   result?: IdentifyFoodFromImageOutput & { message?: string };
   imageUrl?: string;
   recipe?: Omit<Recipe, "id" | "createdAt">;
+  logs?: string[];
 }
 
 export interface RecipeProps {

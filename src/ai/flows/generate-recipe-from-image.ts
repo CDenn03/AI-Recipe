@@ -29,9 +29,13 @@ const RecipeSchema = z.object({
     nutritionalInfo: NutritionalInfoSchema,
 });
 
-const GenerateRecipeFromImageOutputSchema = RecipeSchema.extend({
-    isFallback: z.boolean().describe("Whether the recipe is a fallback because no food was identified."),
+const GenerateRecipeFromImageOutputSchema = z.object({
+    recipe: RecipeSchema.extend({
+        isFallback: z.boolean().describe("Whether the recipe is a fallback because no food was identified."),
+    }),
+    logs: z.array(z.string()),
 });
+
 
 export type GenerateRecipeFromImageOutput = z.infer<typeof GenerateRecipeFromImageOutputSchema>;
 
@@ -84,47 +88,56 @@ const generateRecipeFromImageFlow = ai.defineFlow(
         outputSchema: GenerateRecipeFromImageOutputSchema
     },
     async (input) => {
+        const logs: string[] = ["AI Flow Started."];
         let identificationResult;
         try {
             const { output } = await identifyFoodPrompt(input);
             identificationResult = output;
-            console.log("Gemini Identification Response:", identificationResult);
+            logs.push(`Gemini Identification Response: ${JSON.stringify(identificationResult)}`);
         } catch (e) {
-            console.error("Error in identifyFoodPrompt:", e);
+            logs.push(`Error in identifyFoodPrompt: ${e}`);
             throw new Error("Failed to identify image from AI.");
         }
 
 
         if (identificationResult?.isFood && identificationResult?.foodName) {
             try {
+                logs.push(`Identified food: "${identificationResult.foodName}". Generating recipe...`);
                 const { output: recipeResult } = await generateRecipePrompt({ foodName: identificationResult.foodName });
-                console.log("Gemini Recipe Response:", recipeResult);
+                logs.push(`Gemini Recipe Response: ${JSON.stringify(recipeResult)}`);
 
                 if (!recipeResult) {
                     throw new Error("AI failed to generate a recipe for the identified food.");
                 }
                 return {
-                    ...recipeResult,
-                    isFallback: false,
+                    recipe: {
+                        ...recipeResult,
+                        isFallback: false,
+                    },
+                    logs,
                 };
             } catch (e) {
-                console.error("Error in generateRecipePrompt:", e);
+                logs.push(`Error in generateRecipePrompt: ${e}`);
                 throw new Error("Failed to get recipe from AI.");
             }
         } else {
              try {
+                logs.push("No food identified or name is missing. Generating fallback recipe...");
                 const { output: fallbackResult } = await generateFallbackRecipePrompt();
-                console.log("Gemini Fallback Response:", fallbackResult);
+                logs.push(`Gemini Fallback Response: ${JSON.stringify(fallbackResult)}`);
 
                 if (!fallbackResult) {
                     throw new Error("AI failed to generate a fallback recipe.");
                 }
                 return {
-                    ...fallbackResult,
-                    isFallback: true,
+                    recipe: {
+                        ...fallbackResult,
+                        isFallback: true,
+                    },
+                    logs,
                 };
              } catch(e) {
-                console.error("Error in generateFallbackRecipePrompt:", e);
+                logs.push(`Error in generateFallbackRecipePrompt: ${e}`);
                 throw new Error("Failed to get fallback recipe from AI.");
              }
         }
