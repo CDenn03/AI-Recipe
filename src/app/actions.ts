@@ -10,7 +10,7 @@ const imageSchema = z.object({
     .instanceof(File)
     .refine((file) => file.size > 0, "Image is required.")
     .refine(
-      (file) => file.size < 5 * 1024 * 1024, // 5MB
+      (file) => file.size < 5 * 1024 * 1024, 
       "Image size must be less than 5MB."
     )
     .refine(
@@ -28,7 +28,11 @@ const toDataURL = async (file: File): Promise<string> => {
 export async function identifyFoodAction(_prevState: IdentifyFormState | null, formData: FormData): Promise<IdentifyFormState> {
   const serverLogs: string[] = ["identifyFoodAction: Started."];
   
-  const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
+  const image = formData.get("image");
+  serverLogs.push(`Received image: ${image instanceof File ? image.name : "No file"}`);
+  
+  const validatedFields = imageSchema.safeParse({ image });
+  serverLogs.push(`Validation result: ${JSON.stringify(validatedFields)}`);
 
   if (!validatedFields.success) {
     const errorMessage = validatedFields.error.flatten().fieldErrors.image?.[0] || "Invalid image.";
@@ -67,6 +71,7 @@ export async function identifyFoodAction(_prevState: IdentifyFormState | null, f
       error,
       stack: error instanceof Error ? error.stack : undefined,
     });
+    // Ensure logs are returned even on failure
     return { success: false, message: `Action failed: ${errorMessage}`, logs: serverLogs, imageUrl: photoDataUri };
   }
 }

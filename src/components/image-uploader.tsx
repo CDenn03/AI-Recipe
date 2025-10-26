@@ -68,37 +68,38 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
   const hasSubmitted = React.useRef(false);
 
   React.useEffect(() => {
-    // Only show toasts after the first submission attempt
-    if (!hasSubmitted.current) {
-        return;
-    }
-
+    if (!formRef.current || !hasSubmitted.current) return;
+  
     if (state.logs) {
       console.log("--- Server Action Logs ---");
       state.logs.forEach(log => console.log(log));
       console.log("--------------------------");
     }
-
+  
     if (state.success && state.recipe) {
       toast({
-        title: 'Recipe Generated!',
-        description: `We've created a recipe for ${state.recipe.recipeName}.`,
+        title: "Recipe Generated!",
+        description: state.message || `We've created a recipe for ${state.recipe.recipeName}.`,
       });
-      onComplete({ ...state, imageUrl: preview || undefined });
+      onComplete({ ...state, imageUrl: preview || state.imageUrl });
     } else if (!state.success && state.message) {
+      onComplete(state); // Pass state to parent to show error message
       toast({
-        variant: 'destructive',
-        title: 'Generation Failed',
-        description: state.message,
+        variant: "destructive",
+        title: "Generation Failed",
+        description: state.message || "An unexpected error occurred.",
       });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+  }, [state, onComplete, preview, toast]);
 
   const handleFormAction = (formData: FormData) => {
     hasSubmitted.current = true;
+    console.log("Form submission triggered.");
+    for (const [key, value] of formData.entries()) {
+      console.log(`FormData entry: ${key}=${value instanceof File ? value.name : value}`);
+    }
     formAction(formData);
-  }
+  };
 
   const dataUrlToBlob = async (dataUrl: string) => {
     const response = await fetch(dataUrl);

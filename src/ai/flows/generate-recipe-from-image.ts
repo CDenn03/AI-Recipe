@@ -5,11 +5,11 @@ import { z } from "zod";
 import { ai } from "@/ai/genkit";
 
 const GenerateRecipeFromImageInputSchema = z.object({
-  photoDataUri: z
-    .string()
-    .describe(
-      "A photo of a food dish, as a data URI that must include a MIME type and use Base64 encoding."
-    ),
+    photoDataUri: z
+        .string()
+        .describe(
+            "A photo of a food dish, as a data URI that must include a MIME type and use Base64 encoding."
+        ),
 });
 
 export type GenerateRecipeFromImageInput = z.infer<typeof GenerateRecipeFromImageInputSchema>;
@@ -42,10 +42,12 @@ export type GenerateRecipeFromImageOutput = z.infer<typeof GenerateRecipeFromIma
 const identifyFoodPrompt = ai.definePrompt({
     name: "identifyFoodForRecipePrompt",
     input: { schema: GenerateRecipeFromImageInputSchema },
-    output: { schema: z.object({
-        isFood: z.boolean().describe("Whether or not the image contains food."),
-        foodName: z.string().describe("The name of the food identified in the image. e.g. 'Pepperoni Pizza' or 'Caesar Salad'. If it is not food, this should be an empty string."),
-    })},
+    output: {
+        schema: z.object({
+            isFood: z.boolean().describe("Whether or not the image contains food."),
+            foodName: z.string().describe("The name of the food identified in the image. e.g. 'Pepperoni Pizza' or 'Caesar Salad'. If it is not food, this should be an empty string."),
+        })
+    },
     prompt: `Analyze the provided image and determine if it depicts a food dish. If it is a food dish, identify the name of the dish.
 
 Image: {{media url=photoDataUri}}`
@@ -91,11 +93,14 @@ const generateRecipeFromImageFlow = ai.defineFlow(
         const logs: string[] = ["AI Flow Started."];
         let identificationResult;
         try {
+            logs.push(`Calling identifyFoodPrompt with photoDataUri: ${input.photoDataUri.slice(0, 50)}...`);
             const { output } = await identifyFoodPrompt(input);
+            logs.push(`Gemini Identification Response: ${JSON.stringify(output)}`);
             identificationResult = output;
-            logs.push(`Gemini Identification Response: ${JSON.stringify(identificationResult)}`);
         } catch (e) {
-            logs.push(`Error in identifyFoodPrompt: ${e}`);
+            const errorMsg = e instanceof Error ? e.message : String(e);
+            logs.push(`Error in identifyFoodPrompt: ${errorMsg}`);
+            console.error("AI Flow Error:", e);
             throw new Error("Failed to identify image from AI.");
         }
 
@@ -117,11 +122,12 @@ const generateRecipeFromImageFlow = ai.defineFlow(
                     logs,
                 };
             } catch (e) {
-                logs.push(`Error in generateRecipePrompt: ${e}`);
+                const errorMsg = e instanceof Error ? e.message : String(e);
+                logs.push(`Error in generateRecipePrompt: ${errorMsg}`);
                 throw new Error("Failed to get recipe from AI.");
             }
         } else {
-             try {
+            try {
                 logs.push("No food identified or name is missing. Generating fallback recipe...");
                 const { output: fallbackResult } = await generateFallbackRecipePrompt();
                 logs.push(`Gemini Fallback Response: ${JSON.stringify(fallbackResult)}`);
@@ -136,10 +142,11 @@ const generateRecipeFromImageFlow = ai.defineFlow(
                     },
                     logs,
                 };
-             } catch(e) {
-                logs.push(`Error in generateFallbackRecipePrompt: ${e}`);
+            } catch (e) {
+                const errorMsg = e instanceof Error ? e.message : String(e);
+                logs.push(`Error in generateFallbackRecipePrompt: ${errorMsg}`);
                 throw new Error("Failed to get fallback recipe from AI.");
-             }
+            }
         }
     }
 );
