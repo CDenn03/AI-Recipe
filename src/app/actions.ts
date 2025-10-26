@@ -28,7 +28,7 @@ const toDataURL = async (file: File): Promise<string> => {
   return dataUri;
 };
 
-export async function identifyFoodAction(prevState: IdentifyFormState | null, formData: FormData): Promise<IdentifyFormState> {
+export async function identifyFoodAction(_prevState: IdentifyFormState | null, formData: FormData): Promise<IdentifyFormState> {
   console.log('identifyFoodAction: Started with formData:', Object.fromEntries(formData));
   
   const validatedFields = imageSchema.safeParse({ image: formData.get("image") });
