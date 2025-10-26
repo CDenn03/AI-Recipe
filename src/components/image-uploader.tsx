@@ -6,7 +6,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Image from "next/image";
 import { UploadCloud, X, Soup, Camera } from "lucide-react";
-import { identifyFoodAction } from "@/app/actions";
+import { identifyFoodAction } from "@/ai/flows/generate-recipe-from-image";
 import type { IdentifyFormState } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,26 +64,24 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
   const initialState: IdentifyFormState = { success: false, message: "" };
   const [state, formAction] = useActionState(identifyFoodAction, initialState);
   
-  // Track if a submission has been made to avoid showing initial state toasts
   const hasSubmitted = React.useRef(false);
 
   React.useEffect(() => {
-    if (!formRef.current || !hasSubmitted.current) return;
-  
+    if (!state) return; // Don't run on initial render
+
     if (state.logs) {
       console.log("--- Server Action Logs ---");
       state.logs.forEach(log => console.log(log));
       console.log("--------------------------");
     }
-  
+
     if (state.success && state.recipe) {
       toast({
         title: "Recipe Generated!",
-        description: state.message || `We've created a recipe for ${state.recipe.recipeName}.`,
+        description: `We've created a recipe for ${state.recipe.recipeName}.`,
       });
       onComplete({ ...state, imageUrl: preview || state.imageUrl });
     } else if (!state.success && state.message) {
-      onComplete(state); // Pass state to parent to show error message
       toast({
         variant: "destructive",
         title: "Generation Failed",
@@ -94,7 +92,6 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
 
   const handleFormAction = (formData: FormData) => {
     hasSubmitted.current = true;
-    console.log("Form submission triggered.");
     for (const [key, value] of formData.entries()) {
       console.log(`FormData entry: ${key}=${value instanceof File ? value.name : value}`);
     }
@@ -105,17 +102,17 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
     const response = await fetch(dataUrl);
     const blob = await response.blob();
     return new File([blob], "capture.webp", { type: "image/webp" });
-  }
+  };
 
   const handleCapture = async (dataUrl: string) => {
     setPreview(dataUrl);
     onReset();
     
     if (fileInputRef.current) {
-        const file = await dataUrlToBlob(dataUrl);
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(file);
-        fileInputRef.current.files = dataTransfer.files;
+      const file = await dataUrlToBlob(dataUrl);
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(file);
+      fileInputRef.current.files = dataTransfer.files;
     }
   };
 
@@ -266,13 +263,13 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
                   )}
                   <div className="z-10 bg-background/70 p-4 rounded-lg text-center pointer-events-auto">
                     <div className="flex justify-center items-center gap-4">
-                       <div className="text-center">
+                      <div className="text-center">
                         <UploadCloud className="w-12 h-12 mb-2 mx-auto" />
                         <p className="font-semibold text-foreground">Click or drag file to upload</p>
                         <p className="text-xs">Supports: PNG, JPG, WEBP up to 5MB</p>
-                       </div>
-                       <div className="text-sm font-semibold text-muted-foreground">OR</div>
-                       <div onClick={(e) => e.stopPropagation()}>
+                      </div>
+                      <div className="text-sm font-semibold text-muted-foreground">OR</div>
+                      <div onClick={(e) => e.stopPropagation()}>
                         <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
                           <DialogTrigger asChild>
                             <Button type="button" variant="outline" className="h-auto flex-col p-4">
@@ -287,7 +284,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
                             <CameraCapture onCapture={handleCapture} onClose={() => setIsCameraDialogOpen(false)} />
                           </DialogContent>
                         </Dialog>
-                       </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -295,7 +292,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
             </div>
 
             <div className="flex flex-col sm:flex-row justify-center items-center gap-4 flex-wrap">
-               <SubmitButton disabled={!isImageSelected} />
+              <SubmitButton disabled={!isImageSelected} />
             </div>
           </div>
         </form>
@@ -303,3 +300,5 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
     </Card>
   );
 }
+
+    
