@@ -200,7 +200,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
     hasSubmitted.current = false;
   };
 
-  const placeholderImage = PlaceHolderImages.find((p) => p.id === "uploader-placeholder");
+  const placeholderImage = PlaceHolderImages[0];
   const isImageSelected = !!preview;
 
   return (

@@ -4,7 +4,6 @@
 import * as React from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Camera, RefreshCcw, AlertTriangle } from "lucide-react";
 
 type CameraCaptureProps = {
