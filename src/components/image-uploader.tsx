@@ -6,7 +6,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Image from "next/image";
 import { UploadCloud, X, Soup, Camera } from "lucide-react";
-import { identifyFoodAction } from "@/ai/flows/generate-recipe-from-image";
+import { identifyFoodAction } from "@/app/actions";
 import type { IdentifyFormState } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -67,7 +67,7 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
   const hasSubmitted = React.useRef(false);
 
   React.useEffect(() => {
-    if (!state) return; // Don't run on initial render
+    if (!state) return; 
 
     if (state.logs) {
       console.log("--- Server Action Logs ---");
@@ -92,9 +92,6 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
 
   const handleFormAction = (formData: FormData) => {
     hasSubmitted.current = true;
-    for (const [key, value] of formData.entries()) {
-      console.log(`FormData entry: ${key}=${value instanceof File ? value.name : value}`);
-    }
     formAction(formData);
   };
 
@@ -300,5 +297,3 @@ export function ImageUploader({ onComplete, onReset }: ImageUploaderProps) {
     </Card>
   );
 }
-
-    
